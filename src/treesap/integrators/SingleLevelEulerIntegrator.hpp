@@ -3,33 +3,33 @@
 
 /**
  * @file
- * @brief Provides the concrete `treesap::EulerIntegrator` implementation of `treesap::Integrator`.
+ * @brief Provides the concrete `treesap::SingleLevelEulerIntegrator` implementation of `treesap::Integrator`.
  */
 
 #pragma once
 #include "AMReX_Array4.H"
 #include "AMReX_MFIter.H"
-#include "Integrator.hpp"
+#include "SingleLevelIntegrator.hpp"
 
 namespace treesap {
 
 /**
- * @brief Concrete `Integrator` implementation for the forward Euler scheme.
+ * @brief Concrete `SingleLevelIntegrator` implementation for the forward Euler scheme.
  * @tparam PDEModelType Type of the PDE model to be forwarded to the base class template `Integrator`.
  *
  * For a PDE of the form
  * \f[
  *      \partial_t \Phi = F(\Phi,t),
  * \f]
- * with $F = \verb|model.get_rhs()|$, the forward Euler scheme prescribes the update equation
+ * with \f$F = \verb|model.get_rhs()|\f$, the forward Euler scheme prescribes the update equation
  * \f[
  *      \verb|state_new| = \verb|state_old| + \verb|dt_hint| \cdot F(\verb|state_old|,t).
  * \f]
  */
 template <typename PDEModelType>
     requires PDEModelConcept<PDEModelType>
-class EulerIntegrator : public Integrator<PDEModelType> {
-    using Base = Integrator<PDEModelType>;
+class SingleLevelEulerIntegrator final : public SingleLevelIntegrator<PDEModelType> {
+    using Base = SingleLevelIntegrator<PDEModelType>;
 
     // bring member constants into class scope
     using Base::ncomp;
@@ -44,8 +44,13 @@ class EulerIntegrator : public Integrator<PDEModelType> {
     using typename Base::RHSType;
 
   public:
-    // Inherit constructor
-    using Integrator<PDEModelType>::Integrator;
+    /**
+     * @brief Initialize the Runge-Kutta 4 integrator.
+     * @param model_ PDE model instance.
+     * @param block_size Block size for box array partition.
+     */
+    SingleLevelEulerIntegrator(PDEModelType model_, const amrex::IntVect& block_size)
+        : Base(std::move(model_), block_size) {}
 
   protected:
     /**
@@ -56,9 +61,9 @@ class EulerIntegrator : public Integrator<PDEModelType> {
      * \f[
      *      \verb|state_new| = \verb|state_old| + \verb|dt_hint| \cdot F(\verb|state_old|,t),
      * \f]
-     * where $F = \verb|model.get_rhs()|$.
+     * where \f$F = \verb|model.get_rhs()|\f$.
      */
-    amrex::Real computeNewState(amrex::Real delta_time) override {
+    amrex::Real computeNewState(amrex::Real dt) override {
         // make local for lambda capture
         RHSType rhs = model.get_rhs();
         amrex::Real time_ = time;
@@ -73,13 +78,13 @@ class EulerIntegrator : public Integrator<PDEModelType> {
                 const amrex::IntVect idx{i, j, k};
                 typename RHSType::Workspace workspace{};
                 static_for<ncomp>([=, &workspace] AMREX_GPU_DEVICE<int comp>() {
-                    arr_new(idx, comp) = arr_old(idx, comp) + delta_time * rhs.template operator()<comp>(
-                                                                               idx, time_, arr_old, geom, workspace);
+                    arr_new(idx, comp) =
+                        arr_old(idx, comp) + dt * rhs.template operator()<comp>(idx, time_, arr_old, geom, workspace);
                 });
             });
         }
 
-        return delta_time;
+        return dt;
     }
 };
 

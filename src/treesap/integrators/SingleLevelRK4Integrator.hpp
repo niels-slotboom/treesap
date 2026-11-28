@@ -3,17 +3,17 @@
 
 /**
  * @file
- * @brief Provides the concrete `treesap::RK4Integrator` implementation of `treesap::Integrator`.
+ * @brief Provides the concrete `treesap::SingleLevelRK4Integrator` implementation of `treesap::Integrator`.
  */
 
 #pragma once
 #include "AMReX_MFIter.H"
-#include "Integrator.hpp"
+#include "SingleLevelIntegrator.hpp"
 
 namespace treesap {
 
 /**
- * @brief Concrete `Integrator` implementation for the classical fourth-order Runge-Kutta (RK4) scheme.
+ * @brief Concrete `SingleLevelIntegrator` implementation for the classical fourth-order Runge-Kutta (RK4) scheme.
  * @tparam PDEModelType Type of the PDE model to be forwarded to the base class template `Integrator`.
  *
  * For a PDE of the form
@@ -36,8 +36,8 @@ namespace treesap {
  */
 template <typename PDEModelType>
     requires PDEModelConcept<PDEModelType>
-class RK4Integrator : public Integrator<PDEModelType> {
-    using Base = Integrator<PDEModelType>;
+class SingleLevelRK4Integrator final : public SingleLevelIntegrator<PDEModelType> {
+    using Base = SingleLevelIntegrator<PDEModelType>;
 
   private: // import base class members to scope
     using Base::ncomp;
@@ -62,7 +62,7 @@ class RK4Integrator : public Integrator<PDEModelType> {
      * @param model_ PDE model instance.
      * @param block_size Block size for box array partition.
      */
-    RK4Integrator(PDEModelType model_, const amrex::IntVect& block_size)
+    SingleLevelRK4Integrator(PDEModelType model_, const amrex::IntVect& block_size)
         : Base(std::move(model_), block_size), init(state_old), acc(state_new), arg(ba, dm, ncomp, ngrow),
           arg_next(ba, dm, ncomp, ngrow) {}
 
@@ -92,12 +92,12 @@ class RK4Integrator : public Integrator<PDEModelType> {
      *     \end{aligned}
      * \f]
      */
-    amrex::Real computeNewState(amrex::Real delta_time) override {
-        runStage<0>(delta_time);
-        runStage<1>(delta_time);
-        runStage<2>(delta_time);
-        runStage<3>(delta_time);
-        return delta_time;
+    amrex::Real computeNewState(amrex::Real dt) override {
+        runStage<0>(dt);
+        runStage<1>(dt);
+        runStage<2>(dt);
+        runStage<3>(dt);
+        return dt;
     }
 
   private: // fused stage kernel
@@ -106,11 +106,11 @@ class RK4Integrator : public Integrator<PDEModelType> {
      * @tparam stage_number Index of the current stage.
      * @param dt Size of the time step.
      *
-     * Computes the stage increment $k_i$ for stage $i$ using the update formula
+     * Computes the stage increment \f$k_i\f$ for stage \f$i\f$ using the update formula
      * \f[
      *     \Phi^{(i)} = \Phi^n + \Delta t \sum_{j=1}^{i-1} a_{ij} k_j,
      * \f]
-     * evaluates $k_i = F(\Phi^{(i)}, t^n + c_i \Delta t)$, and accumulates it into the final state register.
+     * evaluates \f$k_i = F(\Phi^{(i)}, t^n + c_i \Delta t)\f$, and accumulates it into the final state register.
      */
     template <int stage_number> void runStage(amrex::Real dt) {
         constexpr bool is_first = (stage_number == 0);
