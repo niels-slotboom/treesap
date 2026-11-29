@@ -34,7 +34,7 @@ namespace stencil {
 template <int ngrow, int dir, typename AliasType>
     requires(tensor::TensorAliasImplementation<AliasType>)
 AMREX_FORCE_INLINE AMREX_GPU_HOST_DEVICE auto derivative(const AliasType& tensor,
-                                                         const tensor::IndexArray<AliasType::rank>& tensor_indices,
+                                                         const IndexArray<AliasType::rank>& tensor_indices,
                                                          const amrex::IntVect& idx, const amrex::GeometryData& geom) {
 
     return stencil_impl::derivative_impl<ngrow, typename AliasType::Base::arr_t, dir>::eval(
@@ -62,7 +62,7 @@ AMREX_FORCE_INLINE AMREX_GPU_HOST_DEVICE auto derivative(const AliasType& tensor
 template <int ngrow, int dir0, int dir1, typename AliasType>
     requires(tensor::TensorAliasImplementation<AliasType>)
 AMREX_FORCE_INLINE AMREX_GPU_HOST_DEVICE auto derivative(const AliasType& tensor,
-                                                         const tensor::IndexArray<AliasType::rank>& tensor_indices,
+                                                         const IndexArray<AliasType::rank>& tensor_indices,
                                                          const amrex::IntVect& idx, const amrex::GeometryData& geom) {
 
     return stencil_impl::derivative_impl<ngrow, typename AliasType::Base::arr_t, dir0, dir1>::eval(
@@ -91,7 +91,7 @@ AMREX_FORCE_INLINE AMREX_GPU_HOST_DEVICE auto derivative(const AliasType& tensor
 template <int ngrow, int dir0, int dir1, int dir2, typename AliasType>
     requires(tensor::TensorAliasImplementation<AliasType>)
 AMREX_FORCE_INLINE AMREX_GPU_HOST_DEVICE auto derivative(const AliasType& tensor,
-                                                         const tensor::IndexArray<AliasType::rank>& tensor_indices,
+                                                         const IndexArray<AliasType::rank>& tensor_indices,
                                                          const amrex::IntVect& idx, const amrex::GeometryData& geom) {
     return stencil_impl::derivative_impl<ngrow, typename AliasType::Base::arr_t, dir0, dir1, dir2>::eval(
         idx[dir::x], idx[dir::y], idx[dir::z], AliasType::Base::get_absolute(tensor_indices), tensor.arr, geom);

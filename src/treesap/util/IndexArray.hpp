@@ -3,7 +3,7 @@
 
 /**
  * @file
- * @brief Implements the `treesap::tensor::IndexArray` helper class template.
+ * @brief Implements the `treesap::IndexArray` helper class template.
  */
 
 #pragma once
@@ -12,7 +12,6 @@
 
 namespace treesap {
 
-namespace tensor {
 /**
  * @brief Small helper struct template to contain tensor index arrays.
  * @note This struct template is needed because `amrex::GpuArray` does not allow `constexpr` usage of `operator[]`, and
@@ -28,6 +27,5 @@ template <int rank_> struct IndexArray {
     /// `constexpr`-accessor
     AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE constexpr const int& operator[](int i) const { return data[i]; }
 };
-} // namespace tensor
 
 } // namespace treesap

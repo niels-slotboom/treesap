@@ -15,7 +15,7 @@
 #include <concepts>
 #include <type_traits>
 
-#include "IndexArray.hpp"
+#include "util/IndexArray.hpp"
 
 namespace treesap {
 /**
