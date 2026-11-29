@@ -1,3 +1,10 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Niels Slotboom
+
+/**
+ * @file Provides the partial implementation `treesap::SingleLevelIntegrator` of `treesap::Integrator`.
+ */
+
 #pragma once
 
 #include "Integrator.hpp"
