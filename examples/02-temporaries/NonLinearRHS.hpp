@@ -59,9 +59,9 @@ template <int ngrow_> struct NonLinearRHS {
             return workspace.pi({});              // = pi(idx) as stored in temporary
         } else if constexpr (pi.contains(comp)) { // pi_rhs implementation
             VectorAlias<>::Temporary phi_grad{};  // temporary to hold grad(phi)
-            static_for<3>([&]<int a>() { phi_grad({a}) = derivative<ngrow, a>(phi, {}, idx, geom); });
+            static_for<3>([&]<int a>() { phi_grad({a}) = derivative<1, {a}, ngrow>(phi, {}, idx, geom); });
             amrex::Real grad_sq = contract([&]<int a>() { return phi_grad({a}) * phi_grad({a}); });
-            amrex::Real laplacian = contract([&]<int a>() { return derivative<ngrow, a, a>(phi, {}, idx, geom); });
+            amrex::Real laplacian = contract([&]<int a>() { return derivative<2, {a, a}, ngrow>(phi, {}, idx, geom); });
 
             return (laplacian - gamma * workspace.pi({}) * grad_sq);
         } else {

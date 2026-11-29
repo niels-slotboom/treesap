@@ -22,33 +22,37 @@ namespace treesap {
  */
 namespace stencil {
 /**
- * @brief Evaluates a centered derivative stencil on a raw `amrex::Array4`.
+ * @brief Evaluates a centred derivative stencil on a raw `amrex::Array4` component.
+ * @tparam order Derivative order, corresponding to the number of directional derivatives taken. Only first-, second-
+ * and third-order derivatives are supported.
+ * @tparam directions Compile-time array specifying the directions along which the derivatives are taken, with
+ * `x = 0`, `y = 1` and `z = 2`. Its size is determined by `order`.
  * @tparam ngrow Amount of neighbours in either direction; the stencil width is `2 * ngrow + 1`.
- * @tparam ArrayType Type of the data stored in the `arr` argument.
- * @tparam Dirs... Up to three directions along which derivatives are approximated.
- * @note The derivative stencils are unrolled at compile time and do not produce runtime call overhead.
- * @param arr Reference to the array to evaluate stencil on.
- * @param comp Component index in the MultiFab component range.
- * @param idx Index vector of the stencil center cell.
- * @param geom GPU-safe domain geometry data used to determine grid scaling factors.
- * @return A finite-difference approximation of \f$\partial_a
- * \,\verb|arr|(\verb|idx, comp|)\f$, \f$\partial_a \partial_b
- * \,\verb|arr|(\verb|idx, comp|)\f$ or \f$\partial_a \partial_b \partial_c\,\verb|arr|(\verb|idx, comp|)\f$.
+ * @tparam apply_grid_scaling Whether to apply the inverse grid-spacing factors to the stencil result.
+ * @tparam ArrayType Type of the data stored in the `arr` argument, which may be const-qualified.
  *
- * The stencil width is `2 * ngrow + 1`, and requires `arr` to provide `ngrow` ghost cells. The number of directions
- * provided in `Dirs...` defines the derivative order; up to third derivatives are implemented. For implementation
- * details see `treesap::stencil_impl`.
+ * @note The derivative stencils are unrolled at compile time and do not produce runtime call overhead.
+ *
+ * @param arr Reference to the array to evaluate the stencil on.
+ * @param comp Component index in the MultiFab component range.
+ * @param idx Index vector of the stencil centre cell.
+ * @param geom GPU-safe domain geometry data used to determine grid-spacing factors.
+ *
+ * @return A finite-difference approximation to the derivative of
+ * `arr(idx, comp)`, with the order and directions specified by `order` and `directions`.
+ *
+ * The stencil width is `2 * ngrow + 1`, and requires `arr` to provide `ngrow` ghost cells in each direction.
+ * Grid-spacing factors are applied when `apply_grid_scaling` is `true`. For implementation details see
+ * `treesap::stencil_impl`.
  */
-template <int ngrow, typename ArrayType, int... Dirs>
-AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE ArrayType derivative(const amrex::Array4<ArrayType>& arr, int comp,
-                                                              const amrex::IntVect& idx,
-                                                              const amrex::GeometryData& geom) {
-    static_assert(((Dirs >= 0 && Dirs <= 2) && ...),
-                  "All direction template parameters must be between 0 and 2 (inclusive)");
-    static_assert(sizeof...(Dirs) >= 1 && sizeof...(Dirs) <= 3,
-                  "Only first, second and third derivatives are supported");
-    return stencil_impl::derivative_impl<ngrow, ArrayType, Dirs...>::eval(idx[dir::x], idx[dir::y], idx[dir::z], comp,
-                                                                          arr, geom);
+template <int order, IndexArray<order> directions, int ngrow, bool apply_grid_scaling = true,
+          typename ArrayType = const amrex::Real>
+AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE std::remove_cv_t<ArrayType>
+derivative(const amrex::Array4<ArrayType>& arr, int comp, const amrex::IntVect& idx, const amrex::GeometryData& geom) {
+    static_assert(order >= 1 && order <= 3, "Only first, second and third derivatives are supported");
+
+    return stencil_impl::derivative_impl<order, directions, ngrow, apply_grid_scaling, ArrayType>::eval(
+        idx[dir::x], idx[dir::y], idx[dir::z], comp, arr, geom);
 }
 
 // --- --- --- KREISS-OLIGER DISSIPATION TERMS --- --- ---
@@ -75,9 +79,9 @@ AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE ArrayType derivative(const amrex::Array
  * \f]
  */
 template <int order, int dir, typename ArrayType>
-AMREX_FORCE_INLINE AMREX_GPU_HOST_DEVICE ArrayType kreiss_oliger(const amrex::Array4<ArrayType>& arr, int comp,
-                                                                 const amrex::IntVect& idx,
-                                                                 const amrex::GeometryData& geom) {
+AMREX_FORCE_INLINE AMREX_GPU_HOST_DEVICE std::remove_cv_t<ArrayType> kreiss_oliger(const amrex::Array4<ArrayType>& arr,
+                                                                                   int comp, const amrex::IntVect& idx,
+                                                                                   const amrex::GeometryData& geom) {
     using namespace cexprmath;
 
     const int i = idx[dir::x];
@@ -93,7 +97,7 @@ AMREX_FORCE_INLINE AMREX_GPU_HOST_DEVICE ArrayType kreiss_oliger(const amrex::Ar
     constexpr double norm = 1.0 / static_cast<double>(power(2, 2 * order));
     amrex::Real grid_fac = 1.0 / geom.CellSize(dir);
 
-    std::decay_t<ArrayType> result = -binom(2 * r, r) * arr(i, j, k, comp);
+    std::remove_cv_t<ArrayType> result = -binom(2 * r, r) * arr(i, j, k, comp);
 #pragma unroll
     for (int s = 1; s <= order; ++s) {
         result += -alternating_sign(s) * binom(2 * r, r + s) *

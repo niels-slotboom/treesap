@@ -34,15 +34,15 @@ template <int ngrow_> struct WaveEqnRHS {
         static_assert(u.next == ncomp); // ensure that we have the correct amount of components
 
         // constexpr if to decide which field comp belongs to
-        if constexpr (phi.contains(comp)) {                                                    // phi_rhs implementation
-            return contract([&]<int a>() { return derivative<ngrow, a>(u, {a}, idx, geom); }); // = ∂ₐuₐ(idx)
+        if constexpr (phi.contains(comp)) { // phi_rhs implementation
+            return contract([&]<int a>() { return derivative<1, {a}, ngrow>(u, {a}, idx, geom); }); // = ∂ₐuₐ(idx)
 
         } else if constexpr (u.contains(comp)) { // u_rhs implementation
             // restore vector index into constexpr int a so we can use it as a template argument
             constexpr auto restored = u.restore_absolute(comp);
             constexpr int a = restored[0];
 
-            return derivative<ngrow, a>(phi, {/*no indices*/}, idx, geom); // = ∂ₐφ(idx)
+            return derivative<1, {a}, ngrow>(phi, {/*no indices*/}, idx, geom); // = ∂ₐφ(idx)
         } else {
             return NAN; // this should never be reached
         }

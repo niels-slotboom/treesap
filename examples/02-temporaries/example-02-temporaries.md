@@ -41,8 +41,8 @@ Two quantities in this formulation are particularly interesting from the perspec
 
 ```cpp
 amrex::Real grad = contract([&]<int a>(){
-    return derivative<ngrow,a>(phi, {}, idx, geom) * 
-           derivative<ngrow,a>(phi, {}, idx, geom);
+    return derivative<1, {a}, ngrow>(phi, {}, idx, geom) * 
+           derivative<1, {a}, ngrow>(phi, {}, idx, geom);
 });
 ```
 
@@ -149,7 +149,7 @@ More concretely, this is carried out by adding the following to the `pi_rhs` bra
 ```cpp
 VectorAlias<>::Temporary phi_grad{};  // temporary to hold grad(phi)
 static_for<3>([&]<int a>() {
-     phi_grad({a}) = derivative<ngrow, a>(phi, {}, idx, geom);
+     phi_grad({a}) = derivative<1, {a}, ngrow>(phi, {}, idx, geom);
 });
 amrex::Real grad_sq = contract([&]<int a>() { 
     return phi_grad({a}) * phi_grad({a}); 
@@ -163,7 +163,7 @@ Notice that, unlike `pi`, the gradient temporary is declared locally within `ope
 Once we have computed the squared norm of the gradient, all that remains is to construct the Laplacian of \f$\phi\f$ by contracting its second derivatives and to assemble the final result:
 
 ```cpp
-amrex::Real laplacian = contract([&]<int a>() { return derivative<ngrow, a, a>(phi, {}, idx, geom); });
+amrex::Real laplacian = contract([&]<int a>() { return derivative<2, {a, a}, ngrow>(phi, {}, idx, geom); });
 
 return (laplacian - gamma * workspace.pi({}) * grad_sq);
 ```

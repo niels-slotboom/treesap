@@ -13,7 +13,12 @@
 #include <AMReX_Array4.H>
 #include <AMReX_Geometry.H>
 
+#include "IndexArray.hpp"
 #include "cexprmath.hpp"
+
+#include <cstdint>
+#include <type_traits>
+#include <utility>
 
 namespace treesap {
 
@@ -29,8 +34,10 @@ namespace stencil_impl {
 
 /**
  * @namespace treesap::stencil_impl::weights
- * @brief Defines `constexpr`-evaluable functions to compute finite-difference stencil coefficients for arbitrary width,
- * centered and unmixed first, second and third derivatives.
+ * @brief Defines `constexpr`-evaluable functions to compute finite-difference stencil coefficients for arbitrary
+ * stencil widths, for centred first-, second- and third-derivative stencils.
+ *
+ * The coefficients are one-dimensional and can be used to construct both unmixed and mixed derivatives.
  *
  * The mathematical expressions for the stencil coefficients are taken from
  * [Wikipedia: Finite difference coefficient](https://en.wikipedia.org/wiki/Finite_difference_coefficient).
@@ -146,14 +153,21 @@ template <int ngrow> constexpr bool always_false = false;
 
 /**
  * @brief Base template for derivative_impl struct.
+ * @tparam order Number of directional derivatives, corresponding to the derivative order.
+ * @tparam directions Compile-time array specifying the directions along which the derivatives are taken, with
+ * `x = 0`, `y = 1` and `z = 2`. Its size is determined by `order`.
  * @tparam ngrow Amount of neighbour cells in either direction away from the center.
- * @tparam ArrayType Datatype of the array to evaluate stencil on.
- * @tparam Dirs... List of direction integers along which derivatives are taken, `x = 0`, `y = 1`, `z = 2`.
+ * @tparam apply_grid_scaling Whether to apply the inverse grid-spacing factors to the stencil result.
+ * @tparam ArrayType Datatype of the array to evaluate the stencil on.
+ *
+ * This primary template triggers a compile-time error for unsupported derivative configurations. Implementations for
+ * first-, second- and third-order derivatives are provided through partial specialisations.
  *
  * The implementation of derivative stencils is deferred to this struct template because function templates do not
  * allow partial template specialisation.
  */
-template <int ngrow, typename ArrayType, int... Dirs> struct derivative_impl {
+template <int order, IndexArray<order> directions, int ngrow, bool apply_grid_scaling, typename ArrayType>
+struct derivative_impl {
     static_assert(always_false<ngrow>,
                   "No stencil::derivative implementation available for requested template parameters");
     /**
@@ -162,19 +176,18 @@ template <int ngrow, typename ArrayType, int... Dirs> struct derivative_impl {
      * @param j Grid cell index in \f$y\f$-direction.
      * @param k Grid cell index in \f$z\f$-direction.
      * @param comp Component index in the MultiFab component range.
-     * @param arr Reference to the array to evaluate stencil on.
+     * @param arr Reference to the array to evaluate the stencil on.
      * @param geom GPU-safe domain geometry data used to determine grid scaling factors.
      * @return Zero.
      *
-     * @note This function specialisation should never be called; it is the fallback for the situation where no explicit
-     * implementation of `derivative_impl::eval` exists.
+     * @note This function should never be called. The primary template triggers a compile-time error for unsupported
+     * configurations, so this function exists only to provide a common interface.
      *
      * The implementation of derivative stencils is deferred to this struct template because function templates do not
      * allow partial template specialisation.
      */
-    static AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE ArrayType eval(int i, int j, int k, int comp,
-                                                                   const amrex::Array4<ArrayType>& arr,
-                                                                   const amrex::GeometryData& geom) {
+    static AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE std::remove_cv_t<ArrayType>
+    eval(int i, int j, int k, int comp, const amrex::Array4<ArrayType>& arr, const amrex::GeometryData& geom) {
         return 0;
     }
 };
@@ -182,65 +195,80 @@ template <int ngrow, typename ArrayType, int... Dirs> struct derivative_impl {
 // --- FIRST DERIVATIVES ---
 /**
  * @brief Implementation struct for compile-time unrolled first-order derivative stencils.
+ * @tparam directions Compile-time array containing the single direction along which the derivative is taken.
  * @tparam ngrow Amount of neighbour cells used in either direction away from the center.
- * @tparam ArrayType Datatype of the array to evaluate stencil on.
- * @tparam dir Derivative direction.
+ * @tparam apply_grid_scaling Whether to apply the inverse grid-spacing factor to the stencil result.
+ * @tparam ArrayType Datatype of the array to evaluate the stencil on.
  *
  * The implementation of derivative stencils is deferred to this struct template because function templates do not
  * allow partial template specialisation.
  */
-template <int ngrow, typename ArrayType, int dir> struct derivative_impl<ngrow, ArrayType, dir> {
+template <IndexArray<1> directions, int ngrow, bool apply_grid_scaling, typename ArrayType>
+struct derivative_impl<1, directions, ngrow, apply_grid_scaling, ArrayType> {
+    static constexpr int dir = directions[0];
+
+    static_assert(dir >= 0 && dir <= 2);
+
     /**
      * @brief Compile-time unrolled first-order derivative evaluation function.
      * @param i Grid cell index in \f$x\f$-direction.
      * @param j Grid cell index in \f$y\f$-direction.
      * @param k Grid cell index in \f$z\f$-direction.
      * @param comp Component index in the MultiFab component range.
-     * @param arr Reference to the array to evaluate stencil on.
+     * @param arr Reference to the array to evaluate the stencil on.
      * @param geom GPU-safe domain geometry data used to determine grid scaling factors.
      * @return Finite-difference stencil approximation of the first derivative of `arr[comp]` along `dir` at `(i,j,k)`.
      *
      * The implementation of derivative stencils is deferred to this struct template because function templates do not
      * allow partial template specialisation.
      */
-    static AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE ArrayType eval(int i, int j, int k, int comp,
-                                                                   const amrex::Array4<ArrayType>& arr,
-                                                                   const amrex::GeometryData& geom) {
+    static AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE std::remove_cv_t<ArrayType>
+    eval(int i, int j, int k, int comp, const amrex::Array4<ArrayType>& arr, const amrex::GeometryData& geom) {
         constexpr int i_offset = (dir == stencil::dir::x);
         constexpr int j_offset = (dir == stencil::dir::y);
         constexpr int k_offset = (dir == stencil::dir::z);
 
-        amrex::Real grid_fac = 1.0 / geom.CellSize(dir);
-
-        std::decay_t<ArrayType> stencil = 0.0;
+        std::remove_cv_t<ArrayType> stencil = 0.0;
 #pragma unroll
         for (int s = 1; s <= ngrow; ++s) {
             stencil += weights::first<ngrow>(s) * (arr(i + s * i_offset, j + s * j_offset, k + s * k_offset, comp) -
                                                    arr(i - s * i_offset, j - s * j_offset, k - s * k_offset, comp));
         }
-        return grid_fac * stencil;
+        if constexpr (apply_grid_scaling) {
+            amrex::Real grid_fac = amrex::Real(1.0) / geom.CellSize(dir);
+            return grid_fac * stencil;
+        } else {
+            return stencil;
+        }
     }
 };
 
 // --- SECOND DERIVATIVES ---
 /**
  * @brief Implementation struct for compile-time unrolled second-order derivative stencils.
+ * @tparam directions Compile-time array containing the two directions along which the derivatives are taken.
  * @tparam ngrow Amount of neighbour cells used in either direction away from the center.
- * @tparam ArrayType Datatype of the array to evaluate stencil on.
- * @tparam dir0 First derivative direction.
- * @tparam dir1 Second derivative direction.
+ * @tparam apply_grid_scaling Whether to apply the inverse grid-spacing factors to the stencil result.
+ * @tparam ArrayType Datatype of the array to evaluate the stencil on.
  *
  * The implementation of derivative stencils is deferred to this struct template because function templates do not
  * allow partial template specialisation.
  */
-template <int ngrow, typename ArrayType, int dir0, int dir1> struct derivative_impl<ngrow, ArrayType, dir0, dir1> {
+template <IndexArray<2> directions, int ngrow, bool apply_grid_scaling, typename ArrayType>
+struct derivative_impl<2, directions, ngrow, apply_grid_scaling, ArrayType> {
+    static constexpr int dir0 = directions[0];
+    static constexpr int dir1 = directions[1];
+
+    static_assert(dir0 >= 0 && dir0 <= 2);
+    static_assert(dir1 >= 0 && dir1 <= 2);
+
     /**
      * @brief Compile-time unrolled second-order derivative evaluation function.
      * @param i Grid cell index in \f$x\f$-direction.
      * @param j Grid cell index in \f$y\f$-direction.
      * @param k Grid cell index in \f$z\f$-direction.
      * @param comp Component index in the MultiFab component range.
-     * @param arr Reference to the array to evaluate stencil on.
+     * @param arr Reference to the array to evaluate the stencil on.
      * @param geom GPU-safe domain geometry data used to determine grid scaling factors.
      * @return Finite-difference stencil approximation of the second derivative of `arr[comp]` along `dir0, dir1` at
      * `(i, j, k)`.
@@ -248,41 +276,48 @@ template <int ngrow, typename ArrayType, int dir0, int dir1> struct derivative_i
      * The implementation of derivative stencils is deferred to this struct template because function templates do not
      * allow partial template specialisation.
      */
-    static AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE ArrayType eval(int i, int j, int k, int comp,
-                                                                   const amrex::Array4<ArrayType>& arr,
-                                                                   const amrex::GeometryData& geom) {
+    static AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE std::remove_cv_t<ArrayType>
+    eval(int i, int j, int k, int comp, const amrex::Array4<ArrayType>& arr, const amrex::GeometryData& geom) {
         if constexpr (dir0 == dir1) { // unmixed derivative
-            amrex::Real grid_fac = 1.0 / (geom.CellSize(dir0) * geom.CellSize(dir1));
-
             constexpr int i_offset = (dir0 == stencil::dir::x);
             constexpr int j_offset = (dir0 == stencil::dir::y);
             constexpr int k_offset = (dir0 == stencil::dir::z);
 
-            std::decay_t<ArrayType> stencil = weights::second<ngrow>(0) * arr(i, j, k, comp);
+            std::remove_cv_t<ArrayType> stencil = weights::second<ngrow>(0) * arr(i, j, k, comp);
 #pragma unroll
             for (int s = 1; s <= ngrow; ++s) {
                 stencil +=
                     weights::second<ngrow>(s) * (arr(i + s * i_offset, j + s * j_offset, k + s * k_offset, comp) +
                                                  arr(i - s * i_offset, j - s * j_offset, k - s * k_offset, comp));
             }
-            return grid_fac * stencil;
-        } else {
-            amrex::Real grid_fac = 1.0 / (geom.CellSize(dir0)); // the first derivative calls handle the other factor
 
+            if constexpr (apply_grid_scaling) {
+                amrex::Real grid_fac = amrex::Real(1.0) / (geom.CellSize(dir0) * geom.CellSize(dir1));
+                return grid_fac * stencil;
+            } else {
+                return stencil;
+            }
+        } else {
             constexpr int i_offset = (dir0 == stencil::dir::x);
             constexpr int j_offset = (dir0 == stencil::dir::y);
             constexpr int k_offset = (dir0 == stencil::dir::z);
 
-            std::decay_t<ArrayType> stencil = 0.0;
+            std::remove_cv_t<ArrayType> stencil = 0.0;
 #pragma unroll
             for (int s = 1; s <= ngrow; ++s) {
                 stencil += weights::first<ngrow>(s) *
-                           (derivative_impl<ngrow, ArrayType, dir1>::eval(i + s * i_offset, j + s * j_offset,
-                                                                          k + s * k_offset, comp, arr, geom) -
-                            derivative_impl<ngrow, ArrayType, dir1>::eval(i - s * i_offset, j - s * j_offset,
-                                                                          k - s * k_offset, comp, arr, geom));
+                           (derivative_impl<1, {dir1}, ngrow, apply_grid_scaling, ArrayType>::eval(
+                                i + s * i_offset, j + s * j_offset, k + s * k_offset, comp, arr, geom) -
+                            derivative_impl<1, {dir1}, ngrow, apply_grid_scaling, ArrayType>::eval(
+                                i - s * i_offset, j - s * j_offset, k - s * k_offset, comp, arr, geom));
             }
-            return grid_fac * stencil;
+            if constexpr (apply_grid_scaling) {
+                amrex::Real grid_fac =
+                    amrex::Real(1.0) / (geom.CellSize(dir0)); // the first derivative calls handle the other factor
+                return grid_fac * stencil;
+            } else {
+                return stencil;
+            }
         }
     }
 };
@@ -290,24 +325,31 @@ template <int ngrow, typename ArrayType, int dir0, int dir1> struct derivative_i
 // --- THIRD DERIVATIVES ---
 /**
  * @brief Implementation struct for compile-time unrolled third-order derivative stencils.
+ * @tparam directions Compile-time array containing the three directions along which the derivatives are taken.
  * @tparam ngrow Amount of neighbour cells used in either direction away from the center.
- * @tparam ArrayType Datatype of the array to evaluate stencil on.
- * @tparam dir0 First derivative direction.
- * @tparam dir1 Second derivative direction.
- * @tparam dir2 Third derivative direction.
+ * @tparam apply_grid_scaling Whether to apply the inverse grid-spacing factors to the stencil result.
+ * @tparam ArrayType Datatype of the array to evaluate the stencil on.
  *
  * The implementation of derivative stencils is deferred to this struct template because function templates do not
  * allow partial template specialisation.
  */
-template <int ngrow, typename ArrayType, int dir0, int dir1, int dir2>
-struct derivative_impl<ngrow, ArrayType, dir0, dir1, dir2> {
+template <IndexArray<3> directions, int ngrow, bool apply_grid_scaling, typename ArrayType>
+struct derivative_impl<3, directions, ngrow, apply_grid_scaling, ArrayType> {
+    static constexpr int dir0 = directions[0];
+    static constexpr int dir1 = directions[1];
+    static constexpr int dir2 = directions[2];
+
+    static_assert(dir0 >= 0 && dir0 <= 2);
+    static_assert(dir1 >= 0 && dir1 <= 2);
+    static_assert(dir2 >= 0 && dir2 <= 2);
+
     /**
      * @brief Compile-time unrolled third-order derivative evaluation function.
      * @param i Grid cell index in \f$x\f$-direction.
      * @param j Grid cell index in \f$y\f$-direction.
      * @param k Grid cell index in \f$z\f$-direction.
      * @param comp Component index in the MultiFab component range.
-     * @param arr Reference to the array to evaluate stencil on.
+     * @param arr Reference to the array to evaluate the stencil on.
      * @param geom GPU-safe domain geometry data used to determine grid scaling factors.
      * @return Finite-difference stencil approximation of the third derivative of `arr[comp]` along `dir0, dir1, dir2`
      * at `(i, j, k)`.
@@ -315,64 +357,78 @@ struct derivative_impl<ngrow, ArrayType, dir0, dir1, dir2> {
      * The implementation of derivative stencils is deferred to this struct template because function templates do not
      * allow partial template specialisation.
      */
-    static AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE ArrayType eval(int i, int j, int k, int comp,
-                                                                   const amrex::Array4<ArrayType>& arr,
-                                                                   const amrex::GeometryData& geom) {
+    static AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE std::remove_cv_t<ArrayType>
+    eval(int i, int j, int k, int comp, const amrex::Array4<ArrayType>& arr, const amrex::GeometryData& geom) {
 
         if constexpr (dir0 == dir1 && dir1 == dir2) { // unmixed derivative
-            amrex::Real grid_fac = 1.0 / (geom.CellSize(dir0) * geom.CellSize(dir1) * geom.CellSize(dir2));
 
             constexpr int i_offset = (dir0 == stencil::dir::x);
             constexpr int j_offset = (dir0 == stencil::dir::y);
             constexpr int k_offset = (dir0 == stencil::dir::z);
 
-            std::decay_t<ArrayType> stencil = 0.0;
+            std::remove_cv_t<ArrayType> stencil = 0.0;
 #pragma unroll
             for (int s = 1; s <= ngrow; ++s) {
                 stencil += weights::third<ngrow>(s) * (arr(i + s * i_offset, j + s * j_offset, k + s * k_offset, comp) -
                                                        arr(i - s * i_offset, j - s * j_offset, k - s * k_offset, comp));
             }
-            return grid_fac * stencil;
+            if constexpr (apply_grid_scaling) {
+                amrex::Real grid_fac =
+                    amrex::Real(1.0) / (geom.CellSize(dir0) * geom.CellSize(dir1) * geom.CellSize(dir2));
+                return grid_fac * stencil;
+            } else {
+                return stencil;
+            }
         } else if constexpr (dir0 == dir1 || dir0 == dir2 ||
                              dir1 == dir2) { // derivative like xxy, two in the same direction
             constexpr std::pair<int, int> udirs = (dir0 == dir1)   ? std::pair<int, int>{dir2, dir0}
                                                   : (dir0 == dir2) ? std::pair<int, int>{dir1, dir0}
                                                                    : std::pair<int, int>{dir0, dir1};
             // udirs.first is the single derivative, udirs.second the double derivative
-            amrex::Real grid_fac =
-                1.0 / (geom.CellSize(udirs.first)); // the second derivative call handles the other factors
 
             constexpr int i_offset = (udirs.first == stencil::dir::x);
             constexpr int j_offset = (udirs.first == stencil::dir::y);
             constexpr int k_offset = (udirs.first == stencil::dir::z);
             // hence take a first derivative along udirs.first of derivative<ngrow,udirs.second,udirs.second>(...)
-            std::decay_t<ArrayType> stencil = 0.0;
+            std::remove_cv_t<ArrayType> stencil = 0.0;
 #pragma unroll
             for (int s = 1; s <= ngrow; ++s) {
-                stencil += weights::first<ngrow>(s) *
-                           (derivative_impl<ngrow, ArrayType, udirs.second, udirs.second>::eval(
-                                i + s * i_offset, j + s * j_offset, k + s * k_offset, comp, arr, geom) -
-                            derivative_impl<ngrow, ArrayType, udirs.second, udirs.second>::eval(
-                                i - s * i_offset, j - s * j_offset, k - s * k_offset, comp, arr, geom));
+                stencil +=
+                    weights::first<ngrow>(s) *
+                    (derivative_impl<2, {udirs.second, udirs.second}, ngrow, apply_grid_scaling, ArrayType>::eval(
+                         i + s * i_offset, j + s * j_offset, k + s * k_offset, comp, arr, geom) -
+                     derivative_impl<2, {udirs.second, udirs.second}, ngrow, apply_grid_scaling, ArrayType>::eval(
+                         i - s * i_offset, j - s * j_offset, k - s * k_offset, comp, arr, geom));
             }
-            return grid_fac * stencil;
+            if constexpr (apply_grid_scaling) {
+                amrex::Real grid_fac =
+                    amrex::Real(1.0) /
+                    (geom.CellSize(udirs.first)); // the second derivative call handles the other factors
+                return grid_fac * stencil;
+            } else {
+                return stencil;
+            }
         } else {
-            amrex::Real grid_fac = 1.0 / (geom.CellSize(dir0)); // the second derivative call handles the other factors
-
             constexpr int i_offset = (dir0 == stencil::dir::x);
             constexpr int j_offset = (dir0 == stencil::dir::y);
             constexpr int k_offset = (dir0 == stencil::dir::z);
 
-            std::decay_t<ArrayType> stencil = 0.0;
+            std::remove_cv_t<ArrayType> stencil = 0.0;
 #pragma unroll
             for (int s = 1; s <= ngrow; ++s) {
                 stencil += weights::first<ngrow>(s) *
-                           (derivative_impl<ngrow, ArrayType, dir1, dir2>::eval(i + s * i_offset, j + s * j_offset,
-                                                                                k + s * k_offset, comp, arr, geom) -
-                            derivative_impl<ngrow, ArrayType, dir1, dir2>::eval(i - s * i_offset, j - s * j_offset,
-                                                                                k - s * k_offset, comp, arr, geom));
+                           (derivative_impl<2, {dir1, dir2}, ngrow, apply_grid_scaling, ArrayType>::eval(
+                                i + s * i_offset, j + s * j_offset, k + s * k_offset, comp, arr, geom) -
+                            derivative_impl<2, {dir1, dir2}, ngrow, apply_grid_scaling, ArrayType>::eval(
+                                i - s * i_offset, j - s * j_offset, k - s * k_offset, comp, arr, geom));
             }
-            return grid_fac * stencil;
+            if constexpr (apply_grid_scaling) {
+                amrex::Real grid_fac =
+                    amrex::Real(1.0) / (geom.CellSize(dir0)); // the second derivative call handles the other factors
+                return grid_fac * stencil;
+            } else {
+                return stencil;
+            }
         }
     }
 };

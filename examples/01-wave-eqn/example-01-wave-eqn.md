@@ -146,12 +146,12 @@ The `phi_rhs` branch should return a discretisation of \f$\partial_t \phi = \par
 ```cpp
 using namespace stencil;
 
-contract([&]<int a>() { return derivative<ngrow, a>(u, {a}, idx, geom); });
+contract([&]<int a>() { return derivative<1, {a}, ngrow>(u, {a}, idx, geom); });
 ```
 The outer call to `treesap::tensor::contract()` expects a lambda expression returning an `amrex::Real`, which it evaluates for `a = 0,1,2` and sums up. Inside the lambda, we must compute the (unsummed) discretisation \f$\partial_a u_a\f$, which we do by calling `treesap::stencil::derivative<>()`. Its arguments are as follows:
-
++ The `1` makes it a first-order derivative;
++ the single-element `treesap::IndexArray` constructed in place using `{a}` specifies that we are taking a first-order derivative along the direction `a`, that is, we are computing a discretised \f$\partial_a\f$;
 + `ngrow` sets the stencil width to whatever the user has configured;
-+ the single additional template argument `int a` specifies that we are taking a first-order derivative along the direction `a`, that is, we are computing a discretised \f$\partial_a\f$;
 + passing `u` specifies that we are taking a derivative of the vector field `u`;
 + `{a}` is the index (array) which specifies the component of which we are taking a derivative.
 + `idx` is the grid index vector of the cell at which the stencil is centered;
@@ -163,15 +163,14 @@ Turning our attention to the RHS for \f$\mathbf{u}\f$, that is, \f$\partial_t u_
 constexpr auto restored = u.restore_absolute(comp);
 constexpr int a = restored[0];
 
-return derivative<ngrow, a>( phi, {/*no indices*/}, idx, geom); // = ∂ₐφ(idx)
+return derivative<1, {a}, ngrow>(phi, {/*no indices*/}, idx, geom); // = ∂ₐφ(idx)
 ```
 Putting all of the above together, we arrive at the `operator()` implementation
 ```cpp
 template <int comp>
-AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE amrex::Real operator()(const amrex::IntVect idx, amrex::Real t,
-                                                                const amrex::Array4<const amrex::Real>& arr,
-                                                                const amrex::GeometryData& geom,
-                                                                Workspace& workspace) const {
+AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE amrex::Real
+operator()(const amrex::IntVect idx, amrex::Real t, const amrex::Array4<const amrex::Real>& arr,
+            const amrex::GeometryData& geom, Workspace& workspace) const {
     // import namespaces for more concise code
     using namespace treesap;
     using namespace tensor;
@@ -183,15 +182,15 @@ AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE amrex::Real operator()(const amrex::Int
     static_assert(u.next == ncomp); // ensure that we have the correct amount of components
 
     // constexpr if to decide which field comp belongs to
-    if constexpr (phi.contains(comp)) {                                                    // phi_rhs implementation
-        return contract([&]<int a>() { return derivative<ngrow, a>(u, {a}, idx, geom); }); // = ∂ₐuₐ(idx)
+    if constexpr (phi.contains(comp)) { // phi_rhs implementation
+        return contract([&]<int a>() { return derivative<1, {a}, ngrow>(u, {a}, idx, geom); }); // = ∂ₐuₐ(idx)
 
     } else if constexpr (u.contains(comp)) { // u_rhs implementation
         // restore vector index into constexpr int a so we can use it as a template argument
         constexpr auto restored = u.restore_absolute(comp);
         constexpr int a = restored[0];
 
-        return derivative<ngrow, a>(phi, {/*no indices*/}, idx, geom); // = ∂ₐφ(idx)
+        return derivative<1, {a}, ngrow>(phi, {/*no indices*/}, idx, geom); // = ∂ₐφ(idx)
     } else {
         return NAN; // this should never be reached
     }
