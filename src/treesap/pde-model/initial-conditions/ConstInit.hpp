@@ -7,7 +7,7 @@
  */
 
 #pragma once
-#include "../pde-model/PDEModelConcepts.hpp"
+#include "pde-model/PDEModelConcepts.hpp"
 
 namespace treesap {
 

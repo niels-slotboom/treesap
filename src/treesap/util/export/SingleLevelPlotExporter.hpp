@@ -26,7 +26,7 @@ namespace fs = std::filesystem;
  * Used by `treesap::Integrator` as a `std::optional` member to periodically export the simulation state during
  * timestepping.
  */
-class PlotExporter {
+class SingleLevelPlotExporter {
   public:
     /**
      * @brief Initializes the plot exporter.
@@ -39,8 +39,8 @@ class PlotExporter {
      * The step number is appended to `path_` upon export to make multiple exports distinguishable and prevent
      * overwrites. The export is triggered at step `0`, step `export_interval`, step `2 * export_interval` etc.
      */
-    PlotExporter(const amrex::MultiFab& data_, const amrex::Geometry& geom_,
-                 const amrex::Vector<std::string>& comp_names_, fs::path path_, int export_interval)
+    SingleLevelPlotExporter(const amrex::MultiFab& data_, const amrex::Geometry& geom_,
+                            const amrex::Vector<std::string>& comp_names_, fs::path path_, int export_interval)
         : data(data_), geom(geom_), comp_names(comp_names_), path(std::move(path_)), export_interval(export_interval) {}
 
     /**

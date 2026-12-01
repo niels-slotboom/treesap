@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "../../util/stencil.hpp"
+#include "stencil/stencil.hpp"
 #include "../PDEModelConcepts.hpp"
 #include "NoOpRHS.hpp"
 

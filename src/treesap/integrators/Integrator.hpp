@@ -9,8 +9,8 @@
 #pragma once
 
 #include "pde-model/PDEModelConcepts.hpp"
-#include "util/PlotExporter.hpp"
 #include "util/ScopedTimer.hpp"
+#include "util/export/SingleLevelPlotExporter.hpp"
 #include "util/static_for.hpp"
 
 #include <AMReX.H>

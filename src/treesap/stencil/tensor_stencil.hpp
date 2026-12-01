@@ -9,8 +9,8 @@
 
 #pragma once
 
-#include "pde-model/tensor-alias/TensorAliasBase.hpp"
-#include "stencil_impl.hpp"
+#include "stencil/stencil_impl.hpp"
+#include "tensor/TensorAliasBase.hpp"
 
 namespace treesap {
 namespace stencil {

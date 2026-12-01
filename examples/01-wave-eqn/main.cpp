@@ -14,10 +14,10 @@
 #include <AMReX.H>
 
 // TreESaP includes
-#include "init/FunctionInit.hpp"
 #include "integrators/SingleLevelRK4Integrator.hpp"
 #include "pde-model/PDEModel.hpp"
-#include "pde-model/bcs/DirichletBC.hpp"
+#include "pde-model/boundary-conditions/DirichletBC.hpp"
+#include "pde-model/initial-conditions/FunctionInit.hpp"
 #include "util/ScopedTimer.hpp"
 
 // our files

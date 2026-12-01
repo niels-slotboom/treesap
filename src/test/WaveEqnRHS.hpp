@@ -1,9 +1,9 @@
 #pragma once
 
 #include "pde-model/PDEModelConcepts.hpp"        // <-- for RHSConcept
-#include "pde-model/tensor-alias/RankNAlias.hpp" // <-- for ScalarAlias, VectorAlias
-#include "util/tensor_operations.hpp"            // <-- for contract()
-#include "util/tensor_stencil.hpp"               // <-- for derivative<>()
+#include "tensor/RankNAlias.hpp"            // <-- for ScalarAlias, VectorAlias
+#include "tensor/tensor_operations.hpp"     // <-- for contract()
+#include "stencil/tensor_stencil.hpp"        // <-- for derivative<>()
 
 template <int ngrow_> struct WaveEqnRHS {
     static constexpr int ncomp = 4;

@@ -7,18 +7,18 @@
 #include <AMReX_Print.H>
 
 // TreESaP includes
-#include "init/FunctionInit.hpp"
 #include "integrators/SingleLevelEulerIntegrator.hpp"
 #include "integrators/SingleLevelRK4Integrator.hpp"
 #include "pde-model/ABLPDEModel.hpp"
+#include "pde-model/initial-conditions/FunctionInit.hpp"
 
 // our files
 #include "WaveEqnRHS.hpp"
-#include "pde-model/bcs/DirichletBC.hpp"
+#include "pde-model/boundary-conditions/DirichletBC.hpp"
 #include "pde-model/rhs-decorators/ABLDecorator.hpp"
 #include "util/ScopedTimer.hpp"
-#include "util/named_tensors.hpp"
-#include "util/tensor_operations.hpp"
+#include "tensor/named_tensors.hpp"
+#include "tensor/tensor_operations.hpp"
 
 void testSingleLevelEuler() {
 

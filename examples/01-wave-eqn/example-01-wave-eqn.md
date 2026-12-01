@@ -85,9 +85,9 @@ It is marked `const` since it should not change the simulation parameters; evalu
 
 Implementing this function body might seem daunting, but `TreESaP` puts handy tools at our disposal that make it more or less a 1:1 translation from math to code. The relevant tools here are the `treesap::stencil` `namespace`, and the tensor aliasing system. To make them available, we include the following three files:
 ```cpp
-#include "pde-model/tensor-alias/RankNAlias.hpp" // <-- for ScalarAlias, VectorAlias
-#include "util/tensor_operations.hpp"           // <-- for contract()
-#include "util/tensor_stencil.hpp"               // <-- for derivative<>()
+#include "stencil/tensor_stencil.hpp"   // <-- for derivative<>()
+#include "tensor/RankNAlias.hpp"        // <-- for ScalarAlias, VectorAlias
+#include "tensor/tensor_operations.hpp" // <-- for contract()
 ```
 Concretely, the `treesap::stencil` `namespace` provides us with compile-time unrolled implementations of arbitrary-width finite-difference stencil for any first, second and third spatial partial derivative we could need. Instead of having to manually type out a nightmare of indexing arithmetic, we can simply write `treesap::stencil::derivative<ngrow,directions...>(...)`, and the compiler will take care of unrolling an otherwise unreadable finite-difference stencil. The tensor aliasing system&mdash;also resolved fully at compile time&mdash;takes care of the correlation between the flattened `comp` indices and tensor indices, where `comp = 0` should refer to \f$\phi\f$ and `comp = 1,2,3` to \f$u_{\mathtt{comp}-1}\f$&mdash;let us set up the latter first.
 
@@ -243,9 +243,9 @@ amrex::Real dt = std::sqrt(8.0 / 3.0) * dx; // we will use RK4, which at ngrow =
 Though not strictly necessary, for better readability, we can introduce a few type aliases for the RHS, initialisation, boundary condition and `treesap::PDEModel` types to make code more readable down the line. To this end, we have to first include the files that define these types:
 ```cpp
 // TreESaP includes
-#include "init/FunctionInit.hpp"
 #include "pde-model/PDEModel.hpp"
-#include "pde-model/bcs/DirichletBC.hpp"
+#include "pde-model/boundary-conditions/DirichletBC.hpp"
+#include "pde-model/initial-conditions/FunctionInit.hpp"
 
 // our files
 #include "WaveEqnRHS.hpp"

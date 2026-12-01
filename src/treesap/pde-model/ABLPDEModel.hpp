@@ -9,8 +9,8 @@
 #pragma once
 
 #include "PDEModel.hpp"
-#include "bcs/DirichletBC.hpp"
-#include "init/ConstInit.hpp"
+#include "boundary-conditions/DirichletBC.hpp"
+#include "initial-conditions/ConstInit.hpp"
 #include "pde-model/rhs-decorators/NoOpRHS.hpp"
 #include "rhs-decorators/ABLDecorator.hpp"
 

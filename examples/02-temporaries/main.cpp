@@ -3,7 +3,7 @@
 
 /**
  * @file
- * @brief See @ref example-01-wave-equation for details on this example.
+ * @brief See @ref example-02-temporaries for details on this example.
  */
 
 // AMReX includes
@@ -14,10 +14,10 @@
 #include <AMReX.H>
 
 // TreESaP includes
-#include "init/FunctionInit.hpp"
+#include "pde-model/initial-conditions/FunctionInit.hpp"
 #include "integrators/SingleLevelRK4Integrator.hpp"
 #include "pde-model/PDEModel.hpp"
-#include "pde-model/bcs/DirichletBC.hpp"
+#include "pde-model/boundary-conditions/DirichletBC.hpp"
 #include "util/ScopedTimer.hpp"
 
 // our files

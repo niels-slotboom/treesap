@@ -12,8 +12,8 @@
 #include "AMReX_BC_TYPES.H"
 
 #include "PDEModelConcepts.hpp"
-#include "bcs/NoOpBC.hpp"
-#include "init/ConstInit.hpp"
+#include "boundary-conditions/NoOpBC.hpp"
+#include "initial-conditions/ConstInit.hpp"
 #include "rhs-decorators/NoOpRHS.hpp"
 
 namespace treesap {

@@ -13,8 +13,8 @@
 #include <AMReX_Array4.H>
 #include <AMReX_Geometry.H>
 
-#include "IndexArray.hpp"
-#include "cexprmath.hpp"
+#include "util/cexprmath.hpp"
+#include "util/IndexArray.hpp"
 
 #include <cstdint>
 #include <type_traits>

@@ -190,7 +190,7 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
     amrex::MultiFab state_new; ///< Solution state being computed for the next time step.
 
   private:
-    std::optional<PlotExporter> exporter = std::nullopt; ///< Optional plot file exporter.
+    std::optional<SingleLevelPlotExporter> exporter = std::nullopt; ///< Optional plot file exporter.
 };
 
 } // namespace treesap
