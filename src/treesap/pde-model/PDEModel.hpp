@@ -122,15 +122,14 @@ class PDEModel {
     amrex::Real dt_hint() const { return dt; }
 
   protected:
+    amrex::Vector<std::string> comp_names; ///< Names of the components.
+    amrex::Geometry geom;                  ///< Domain geometry.
+    amrex::Real dt;                        ///< Suggested time step.
+
     RHSType rhs;                         ///< Right-hand side object.
     InitType init;                       ///< Initial condition object.
     BCType bc;                           ///< Boundary condition object.
     amrex::Vector<amrex::BCRec> bc_recs; ///< Boundary condition records.
-
-    amrex::Geometry geom;                  ///< Domain geometry.
-    amrex::Vector<std::string> comp_names; ///< Names of the components.
-
-    amrex::Real dt;
 };
 
 static_assert(PDEModelConcept<PDEModel<NoOpRHS<1, 1>, ConstInit<1>>>);
