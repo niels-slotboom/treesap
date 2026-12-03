@@ -85,17 +85,23 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
         amrex::GpuArray<amrex::Real, 3> dx = geom.CellSizeArray();
         amrex::GpuArray<amrex::Real, 3> lo = geom.ProbLoArray();
 
-        for (amrex::MFIter mfi(state_old, amrex::TilingIfNotGPU()); mfi.isValid(); ++mfi) {
-            amrex::Box box = mfi.tilebox();
-            amrex::Array4<amrex::Real> arr = state_old.array(mfi);
-            amrex::ParallelFor(box, [=] AMREX_GPU_DEVICE(int i, int j, int k) {
-                amrex::Real x = lo[0] + (i + 0.5) * dx[0];
-                amrex::Real y = lo[1] + (j + 0.5) * dx[1];
-                amrex::Real z = lo[2] + (k + 0.5) * dx[2];
+#ifdef AMREX_USE_OMP
+#pragma omp parallel if (amrex::Gpu::notInLaunchRegion())
+#endif
+        {
+            for (amrex::MFIter mfi(state_old, amrex::TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+                amrex::Box box = mfi.tilebox();
+                amrex::Array4<amrex::Real> arr = state_old.array(mfi);
+                amrex::ParallelFor(box, [=] AMREX_GPU_DEVICE(int i, int j, int k) {
+                    amrex::Real x = lo[0] + (i + 0.5) * dx[0];
+                    amrex::Real y = lo[1] + (j + 0.5) * dx[1];
+                    amrex::Real z = lo[2] + (k + 0.5) * dx[2];
 
-                static_for<ncomp>(
-                    [=] AMREX_GPU_DEVICE<int comp>() { arr(i, j, k, comp) = init.template operator()<comp>(x, y, z); });
-            });
+                    static_for<ncomp>([=] AMREX_GPU_DEVICE<int comp>() {
+                        arr(i, j, k, comp) = init.template operator()<comp>(x, y, z);
+                    });
+                });
+            }
         }
     }
 
@@ -142,9 +148,8 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
      * the time interval covered by that update and need not equal `dt_hint` for schemes that
      * dynamically adjust the time-step width.
      *
-     * For fixed-step schemes such as `SingleLevelEulerIntegrator` and `SingleLevelRK4Integrator`, the returned width
-     * will typically equal `dt_hint`. Adaptive schemes, such as Dormand-Prince, may return a
-     * different value.
+     * For fixed-step schemes such as `SingleLevelEulerIntegrator` and `SingleLevelRK4Integrator`, the returned
+     * width will typically equal `dt_hint`. Adaptive schemes, such as Dormand-Prince, may return a different value.
      */
     virtual amrex::Real computeNewState(amrex::Real dt_hint) = 0;
 

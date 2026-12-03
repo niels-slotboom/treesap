@@ -128,32 +128,37 @@ class SingleLevelRK4Integrator final : public SingleLevelIntegrator<PDEModelType
         RHSType rhs_ = model.get_rhs(); // local copy for lambda capture
         amrex::GeometryData geom = model.get_geometry().data();
 
-        for (amrex::MFIter mfi(init, amrex::TilingIfNotGPU()); mfi.isValid(); ++mfi) {
-            amrex::Box box = mfi.tilebox();
-            amrex::Array4<const amrex::Real> init_arr = init.const_array(mfi);
-            amrex::Array4<amrex::Real> acc_arr = acc.array(mfi);
-            amrex::Array4<const amrex::Real> arg_arr = arg.const_array(mfi);
-            amrex::Array4<amrex::Real> arg_next_arr = arg_next.array(mfi);
-            amrex::ParallelFor(box, [=] AMREX_GPU_DEVICE(int i, int j, int k) {
-                const amrex::IntVect idx{i, j, k};
-                typename RHSType::Workspace workspace{};
-                static_for<ncomp>([=, &workspace] AMREX_GPU_DEVICE<int comp>() {
-                    // compute stage k_i for current voxel and accumulate
-                    amrex::Real stage;
-                    if constexpr (is_first) {
-                        stage = rhs_.template operator()<comp>(idx, time_arg, init_arr, geom, workspace);
-                        acc_arr(idx, comp) = init_arr(idx, comp) + b * stage;
-                    } else {
-                        stage = rhs_.template operator()<comp>(idx, time_arg, arg_arr, geom, workspace);
-                        acc_arr(idx, comp) += b * stage;
-                    }
+#ifdef AMREX_USE_OMP
+#pragma omp parallel if (amrex::Gpu::notInLaunchRegion())
+#endif
+        {
+            for (amrex::MFIter mfi(init, amrex::TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+                amrex::Box box = mfi.tilebox();
+                amrex::Array4<const amrex::Real> init_arr = init.const_array(mfi);
+                amrex::Array4<amrex::Real> acc_arr = acc.array(mfi);
+                amrex::Array4<const amrex::Real> arg_arr = arg.const_array(mfi);
+                amrex::Array4<amrex::Real> arg_next_arr = arg_next.array(mfi);
+                amrex::ParallelFor(box, [=] AMREX_GPU_DEVICE(int i, int j, int k) {
+                    const amrex::IntVect idx{i, j, k};
+                    typename RHSType::Workspace workspace{};
+                    static_for<ncomp>([=, &workspace] AMREX_GPU_DEVICE<int comp>() {
+                        // compute stage k_i for current voxel and accumulate
+                        amrex::Real stage;
+                        if constexpr (is_first) {
+                            stage = rhs_.template operator()<comp>(idx, time_arg, init_arr, geom, workspace);
+                            acc_arr(idx, comp) = init_arr(idx, comp) + b * stage;
+                        } else {
+                            stage = rhs_.template operator()<comp>(idx, time_arg, arg_arr, geom, workspace);
+                            acc_arr(idx, comp) += b * stage;
+                        }
 
-                    // prepare arg_next if there is a next stage
-                    if constexpr (!is_last) {
-                        arg_next_arr(idx, comp) = init_arr(idx, comp) + a_next * stage;
-                    }
+                        // prepare arg_next if there is a next stage
+                        if constexpr (!is_last) {
+                            arg_next_arr(idx, comp) = init_arr(idx, comp) + a_next * stage;
+                        }
+                    });
                 });
-            });
+            }
         }
     }
 
