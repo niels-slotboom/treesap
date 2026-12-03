@@ -69,8 +69,8 @@ class SingleLevelEulerIntegrator final : public SingleLevelIntegrator<PDEModelTy
         amrex::Real time_ = time;
         amrex::GeometryData geom = model.get_geometry().data();
 
-        for (amrex::MFIter mfi(state_old); mfi.isValid(); ++mfi) {
-            const amrex::Box& box = mfi.validbox();
+        for (amrex::MFIter mfi(state_old, amrex::TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            const amrex::Box& box = mfi.tilebox();
             amrex::Array4<const amrex::Real> arr_old = state_old.const_array(mfi);
             amrex::Array4<amrex::Real> arr_new = state_new.array(mfi);
 

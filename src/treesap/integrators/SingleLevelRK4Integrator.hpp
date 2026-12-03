@@ -128,8 +128,8 @@ class SingleLevelRK4Integrator final : public SingleLevelIntegrator<PDEModelType
         RHSType rhs_ = model.get_rhs(); // local copy for lambda capture
         amrex::GeometryData geom = model.get_geometry().data();
 
-        for (amrex::MFIter mfi(init); mfi.isValid(); ++mfi) {
-            amrex::Box box = mfi.validbox();
+        for (amrex::MFIter mfi(init, amrex::TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            amrex::Box box = mfi.tilebox();
             amrex::Array4<const amrex::Real> init_arr = init.const_array(mfi);
             amrex::Array4<amrex::Real> acc_arr = acc.array(mfi);
             amrex::Array4<const amrex::Real> arg_arr = arg.const_array(mfi);
