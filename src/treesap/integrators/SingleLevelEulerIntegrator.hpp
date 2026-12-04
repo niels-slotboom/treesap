@@ -23,7 +23,7 @@ namespace treesap {
  * \f]
  * with \f$F = \verb|model.get_rhs()|\f$, the forward Euler scheme prescribes the update equation
  * \f[
- *      \verb|state_new| = \verb|state_old| + \verb|dt_hint| \cdot F(\verb|state_old|,t).
+ *      \verb|state_next| = \verb|state_current| + \verb|dt_hint| \cdot F(\verb|state_current|,t).
  * \f]
  */
 template <typename PDEModelType>
@@ -37,8 +37,8 @@ class SingleLevelEulerIntegrator final : public SingleLevelIntegrator<PDEModelTy
 
     // bring protected members into scope
     using Base::model;
-    using Base::state_new;
-    using Base::state_old;
+    using Base::state_current;
+    using Base::state_next;
     using Base::time;
 
     using typename Base::RHSType;
@@ -59,11 +59,11 @@ class SingleLevelEulerIntegrator final : public SingleLevelIntegrator<PDEModelTy
      *
      * The update equation is
      * \f[
-     *      \verb|state_new| = \verb|state_old| + \verb|dt_hint| \cdot F(\verb|state_old|,t),
+     *      \verb|state_next| = \verb|state_current| + \verb|dt_hint| \cdot F(\verb|state_current|,t),
      * \f]
      * where \f$F = \verb|model.get_rhs()|\f$.
      */
-    amrex::Real computeNewState(amrex::Real dt) override {
+    amrex::Real computeNextState(amrex::Real dt) override {
         // make local for lambda capture
         RHSType rhs = model.get_rhs();
         amrex::Real time_ = time;
@@ -72,10 +72,10 @@ class SingleLevelEulerIntegrator final : public SingleLevelIntegrator<PDEModelTy
 #pragma omp parallel if (amrex::Gpu::notInLaunchRegion())
 #endif
         {
-            for (amrex::MFIter mfi(state_old, amrex::TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            for (amrex::MFIter mfi(state_current, amrex::TilingIfNotGPU()); mfi.isValid(); ++mfi) {
                 const amrex::Box& box = mfi.tilebox();
-                amrex::Array4<const amrex::Real> arr_old = state_old.const_array(mfi);
-                amrex::Array4<amrex::Real> arr_new = state_new.array(mfi);
+                amrex::Array4<const amrex::Real> arr_old = state_current.const_array(mfi);
+                amrex::Array4<amrex::Real> arr_new = state_next.array(mfi);
 
                 amrex::ParallelFor(box, [=] AMREX_GPU_DEVICE(int i, int j, int k) {
                     const amrex::IntVect idx{i, j, k};

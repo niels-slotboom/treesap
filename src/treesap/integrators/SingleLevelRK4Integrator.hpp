@@ -49,8 +49,8 @@ class SingleLevelRK4Integrator final : public SingleLevelIntegrator<PDEModelType
 
     using Base::model;
 
-    using Base::state_new;
-    using Base::state_old;
+    using Base::state_current;
+    using Base::state_next;
     using Base::steps;
     using Base::time;
 
@@ -63,7 +63,7 @@ class SingleLevelRK4Integrator final : public SingleLevelIntegrator<PDEModelType
      * @param block_size Block size for box array partition.
      */
     SingleLevelRK4Integrator(PDEModelType model_, const amrex::IntVect& block_size)
-        : Base(std::move(model_), block_size), init(state_old), acc(state_new), arg(ba, dm, ncomp, ngrow),
+        : Base(std::move(model_), block_size), init(state_current), acc(state_next), arg(ba, dm, ncomp, ngrow),
           arg_next(ba, dm, ncomp, ngrow) {}
 
   private:                                // coefficients
@@ -82,7 +82,7 @@ class SingleLevelRK4Integrator final : public SingleLevelIntegrator<PDEModelType
      * \f[
      *     \Phi^{n+1} = \Phi^n + \frac{\Delta t}{6} \left( k_1 + 2k_2 + 2k_3 + k_4 \right).
      * \f]
-     * with \f$\Phi^n = \verb|state_old|\f$, \f$\Phi^{n+1} = \verb|state_new|\f$, and
+     * with \f$\Phi^n = \verb|state_current|\f$, \f$\Phi^{n+1} = \verb|state_next|\f$, and
      * \f[
      *     \begin{aligned}
      *         k_1 &= F(\Phi^n, t^n), \\
@@ -92,7 +92,7 @@ class SingleLevelRK4Integrator final : public SingleLevelIntegrator<PDEModelType
      *     \end{aligned}
      * \f]
      */
-    amrex::Real computeNewState(amrex::Real dt) override {
+    amrex::Real computeNextState(amrex::Real dt) override {
         runStage<0>(dt);
         runStage<1>(dt);
         runStage<2>(dt);

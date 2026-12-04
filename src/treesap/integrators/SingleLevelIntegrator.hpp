@@ -21,7 +21,7 @@ namespace treesap {
  *
  * The general integration lifecycle is defined by the parent `Integrator` class. This class implements that
  * lifecycle for a single-level grid, while leaving the actual time-integration scheme to derived classes.
- * These must implement `computeNewState()`, which advances the solution and returns the time-step width used.
+ * These must implement `computeNextState()`, which advances the solution and returns the time-step width used.
  *
  * An optional plot exporter can be configured to write the solution at specified intervals.
  */
@@ -53,7 +53,7 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
      */
     SingleLevelIntegrator(PDEModelType model_, const amrex::IntVect& block_size)
         : Base(std::move(model_)), ba(makeBoxArray(model.get_geometry(), block_size)), dm(ba),
-          state_old(ba, dm, ncomp, ngrow), state_new(ba, dm, ncomp, ngrow) {}
+          state_current(ba, dm, ncomp, ngrow), state_next(ba, dm, ncomp, ngrow) {}
 
     /**
      * @brief Destroy the single-level integrator.
@@ -69,14 +69,14 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
      * Exporting is performed automatically by `pre_step()` at the configured interval.
      */
     void configureExporter(const fs::path& path, int export_interval) {
-        exporter.emplace(state_old, model.get_geometry(), model.get_comp_names(), path, export_interval);
+        exporter.emplace(state_current, model.get_geometry(), model.get_comp_names(), path, export_interval);
     }
 
     /**
      * @brief Initialise the single-level solution.
      *
      * Evaluates the model's initial-condition functor at the centre of each valid grid cell and stores
-     * the resulting component values in `state_old`. The initial-condition functor is copied from the
+     * the resulting component values in `state_current`. The initial-condition functor is copied from the
      * PDE model and evaluated independently for each component.
      */
     void initialise_impl() override {
@@ -89,9 +89,9 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
 #pragma omp parallel if (amrex::Gpu::notInLaunchRegion())
 #endif
         {
-            for (amrex::MFIter mfi(state_old, amrex::TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            for (amrex::MFIter mfi(state_current, amrex::TilingIfNotGPU()); mfi.isValid(); ++mfi) {
                 amrex::Box box = mfi.tilebox();
-                amrex::Array4<amrex::Real> arr = state_old.array(mfi);
+                amrex::Array4<amrex::Real> arr = state_current.array(mfi);
                 amrex::ParallelFor(box, [=] AMREX_GPU_DEVICE(int i, int j, int k) {
                     amrex::Real x = lo[0] + (i + 0.5) * dx[0];
                     amrex::Real y = lo[1] + (j + 0.5) * dx[1];
@@ -109,7 +109,7 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
      * @brief Perform operations immediately before advancing the solution.
      *
      * Exports the current solution if an exporter has been configured and an export is due.
-     * Then fills the ghost cells of `state_old`, exchanging data between neighbouring boxes and
+     * Then fills the ghost cells of `state_current`, exchanging data between neighbouring boxes and
      * applying the model's physical boundary conditions.
      */
     void pre_step() final override {
@@ -117,17 +117,17 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
             exporter->exportIfNecessary(steps, time);
         }
 
-        FillPatch(state_old, time);
+        FillPatch(state_current, time);
     }
 
     /**
      * @brief Advance the solution by one time step.
      * @return Width of the time step actually taken.
      *
-     * Delegates the update to `computeNewState()`, passing the time-step hint supplied by the PDE model.
+     * Delegates the update to `computeNextState()`, passing the time-step hint supplied by the PDE model.
      * The returned time-step width is used by the parent `Integrator` to update the simulation time.
      */
-    amrex::Real step_impl() final override { return computeNewState(model.dt_hint()); }
+    amrex::Real step_impl() final override { return computeNextState(model.dt_hint()); }
 
     /**
      * @brief Perform operations immediately after advancing the solution.
@@ -135,7 +135,7 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
      * Swaps the old and new state MultiFabs, making the newly computed solution the current state
      * for the next time step.
      */
-    void post_step() final override { std::swap(state_old, state_new); }
+    void post_step() final override { std::swap(state_current, state_next); }
 
   protected:
     /**
@@ -144,14 +144,14 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
      * @return Width of the time step actually taken.
      *
      * Derived classes implement this method to advance the solution according to their
-     * time-integration scheme, writing the result into `state_new`. The returned value specifies
+     * time-integration scheme, writing the result into `state_next`. The returned value specifies
      * the time interval covered by that update and need not equal `dt_hint` for schemes that
      * dynamically adjust the time-step width.
      *
      * For fixed-step schemes such as `SingleLevelEulerIntegrator` and `SingleLevelRK4Integrator`, the returned
      * width will typically equal `dt_hint`. Adaptive schemes, such as Dormand-Prince, may return a different value.
      */
-    virtual amrex::Real computeNewState(amrex::Real dt_hint) = 0;
+    virtual amrex::Real computeNextState(amrex::Real dt_hint) = 0;
 
     /**
      * @brief Fill the ghost cells of a MultiFab.
@@ -191,8 +191,8 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
     amrex::BoxArray ba;            ///< Box array defining the spatial partition of the domain.
     amrex::DistributionMapping dm; ///< Distribution of boxes across processes.
 
-    amrex::MultiFab state_old; ///< Solution state at the beginning of the current time step.
-    amrex::MultiFab state_new; ///< Solution state being computed for the next time step.
+    amrex::MultiFab state_current; ///< Solution state at the beginning of the current time step.
+    amrex::MultiFab state_next;    ///< Solution state being computed for the next time step.
 
   private:
     std::optional<SingleLevelPlotExporter> exporter = std::nullopt; ///< Optional plot file exporter.
