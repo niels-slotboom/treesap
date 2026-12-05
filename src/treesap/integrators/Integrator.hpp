@@ -8,10 +8,9 @@
 
 #pragma once
 
+#include "HookManager.hpp"
 #include "pde-model/PDEModelConcepts.hpp"
 #include "util/ScopedTimer.hpp"
-#include "util/export/SingleLevelPlotExporter.hpp"
-#include "util/static_for.hpp"
 
 #include <AMReX.H>
 #include <AMReX_BCRec.H>
@@ -24,7 +23,7 @@
 
 /**
  * @namespace treesap
- * @brief Contains all of the infrastructre provided by the TreESaP library.
+ * @brief Contains all of the infrastructure provided by the TreESaP library.
  */
 namespace treesap {
 
@@ -32,17 +31,27 @@ namespace treesap {
  * @brief Abstract base class template managing time integration for a PDE model.
  * @tparam PDEModelType Type of the PDE model.
  *
- * This class defines the common interface and lifecycle of a time integrator, independently of the particular
- * integration scheme or the number of grid levels being managed. Derived implementations are responsible for
+ * This class defines the common interface and lifecycle of a time integrator,
+ * independently of the particular integration scheme or the number of grid
+ * levels being managed. Derived implementations are responsible for
  * initialising the simulation state and advancing it in time.
  *
- * The public `initialise()` and `step()` methods manage the overall execution protocol, including profiling,
- * timestep counting, and simulation time. The actual initialisation and time integration procedures are delegated
- * to the derived implementation through `initialise_impl()` and `step_impl()`, respectively.
+ * The public `initialise()` and `step()` methods manage the integration
+ * lifecycle, including profiling, timestep counting, simulation time, and
+ * scheduled hook dispatch. The actual initialisation and time integration
+ * procedures are delegated to the derived implementation through
+ * `initialise_impl()` and `step_impl()`, respectively.
  *
- * The optional `pre_step()` and `post_step()` hooks allow derived implementations to perform additional operations
- * immediately before and after each timestep. These may, for example, be used for diagnostics, data export, or
- * other operations associated with the timestep lifecycle.
+ * A HookManager provides a common mechanism for registering callbacks that
+ * execute at specified simulation steps or times. All registered hooks are
+ * evaluated after initialisation and after each completed timestep. At each
+ * dispatch, hooks receive the opportunity to inspect or operate on the
+ * completed simulation state.
+ *
+ * The initialised state corresponds to step zero and time zero. After each
+ * successful timestep, the step counter is incremented and the simulation
+ * time is advanced by the timestep width returned by `step_impl()` before
+ * hooks are dispatched.
  */
 template <typename PDEModelType>
     requires PDEModelConcept<PDEModelType>
@@ -59,8 +68,18 @@ class Integrator {
     /**
      * @brief Construct a new Integrator object.
      * @param model_ PDE model instance.
+     *
+     * Takes ownership of the supplied PDE model instance, which provides the
+     * equation system, initial conditions, boundary conditions, and associated
+     * simulation parameters used by the derived integrator.
      */
     Integrator(PDEModelType model_) : model(std::move(model_)) {}
+
+    // Delete copy semantics, default move semantics
+    Integrator(Integrator& other) = delete;
+    Integrator& operator=(Integrator& other) = delete;
+    Integrator(Integrator&& other) = default;
+    Integrator& operator=(Integrator&& other) = default;
 
     /**
      * @brief Destroy the Integrator object.
@@ -68,31 +87,64 @@ class Integrator {
     virtual ~Integrator() = default;
 
     /**
-     * @brief Initialise the simulation state.
+     * @brief Register a callback to be executed according to a schedule.
+     * @param schedule Scheduling policy determining when the callback runs.
+     * @param callable Callback to execute when the schedule is satisfied.
      *
-     * Delegates the initialisation procedure to `initialise_impl()` and measures its execution time.
+     * The schedule may be specified in terms of simulation steps or simulation
+     * time. The callback is stored by the internal HookManager and evaluated
+     * whenever the integrator dispatches its hooks.
+     *
+     * Hooks are dispatched after initialisation and after each completed
+     * timestep. Consequently, callbacks observe the newly initialised or
+     * advanced simulation state, together with its corresponding step count
+     * and simulation time.
      */
-    void initialise() {
-        ScopedTimer timer("Integrator::initialise()");
-        initialise_impl();
+    void registerHook(HookManager::Schedule schedule, std::function<void()>&& callable) {
+        hooks.registerHook(schedule, std::move(callable));
     }
 
     /**
-     * @brief Execute one timestep.
+     * @brief Initialise the simulation state and dispatch scheduled hooks.
      *
-     * Calls `pre_step()`, advances the simulation through `step_impl()`, updates the timestep counter and simulation
-     * time, and finally calls `post_step()`. The timestep width returned by `step_impl()` determines the amount by
-     * which the simulation time is advanced.
+     * Delegates the initialisation procedure to `initialise_impl()` and
+     * measures its execution time. Once initialisation has completed, the
+     * registered hooks are dispatched using the initial simulation step
+     * (zero) and time (zero).
      *
-     * @note The actual timestep width is determined by the derived implementation. For fixed-step schemes such as
-     * Euler and RK4, it will typically equal `model.dt_hint()`, whereas adaptive schemes may choose a different
-     * timestep width.
+     * This allows hooks scheduled for the initial state to execute before
+     * the first timestep is taken.
+     */
+    void initialise() {
+        {
+            ScopedTimer timer("Integrator::initialise() [INIT]");
+            initialise_impl();
+        }
+        {
+            ScopedTimer timer("Integrator::initialise() [HOOKS]");
+            hooks.dispatch(steps, time);
+        }
+    }
+
+    /**
+     * @brief Execute one timestep and dispatch scheduled hooks.
+     *
+     * Delegates the time integration procedure to `step_impl()`, which
+     * advances the simulation state and returns the actual timestep width.
+     * The step counter is then incremented and the simulation time advanced
+     * by the returned timestep width.
+     *
+     * Once the timestep has completed and the simulation counters have been
+     * updated, all registered hooks are evaluated. This ensures that
+     * callbacks observe the newly computed state and its corresponding
+     * simulation time.
+     *
+     * @note The actual timestep width is determined by the derived
+     * implementation. For fixed-step schemes such as Euler and RK4, it will
+     * typically equal `model.dt_hint()`, whereas adaptive schemes may choose
+     * a different timestep width.
      */
     void step() {
-        {
-            ScopedTimer timer("Integrator::step() [PRE]");
-            pre_step();
-        }
         {
             ScopedTimer timer("Integrator::step() [STEP]");
             amrex::Real delta_time = step_impl();
@@ -100,8 +152,8 @@ class Integrator {
             time += delta_time;
         }
         {
-            ScopedTimer timer("Integrator::step() [POST]");
-            post_step();
+            ScopedTimer timer("Integrator::step() [HOOKS]");
+            hooks.dispatch(steps, time);
         }
     }
 
@@ -109,9 +161,13 @@ class Integrator {
     /**
      * @brief Initialise the simulation state.
      *
-     * Derived implementations must provide the initialisation procedure appropriate to their state representation
-     * and level structure. This typically involves evaluating the initial condition supplied by `model` and
-     * populating the corresponding state containers.
+     * Derived implementations must provide the initialisation procedure
+     * appropriate to their state representation and level structure. This
+     * typically involves evaluating the initial condition supplied by
+     * `model` and populating the corresponding state containers.
+     *
+     * This method is called by `initialise()` before the initial hook
+     * dispatch.
      */
     virtual void initialise_impl() = 0;
 
@@ -119,33 +175,20 @@ class Integrator {
      * @brief Advance the simulation by one timestep.
      * @return Actual timestep width used by the integration procedure.
      *
-     * Derived implementations must provide the time integration procedure, advancing the simulation state according
-     * to their integration scheme. The returned timestep width is used by `step()` to update the simulation time.
+     * Derived implementations must provide the time integration procedure,
+     * advancing the simulation state according to their integration scheme.
+     * The returned timestep width is used by `step()` to update the
+     * simulation time before scheduled hooks are dispatched.
      */
     virtual amrex::Real step_impl() = 0;
-
-    /**
-     * @brief Perform operations immediately before each timestep.
-     *
-     * Optional hook for operations that should precede the time integration procedure, such as diagnostics or
-     * preparation of data required during the timestep. Derived implementations may override this method if needed.
-     */
-    virtual void pre_step() {}
-
-    /**
-     * @brief Perform operations immediately after each timestep.
-     *
-     * Optional hook for operations that should follow the time integration procedure, such as diagnostics or data
-     * export. At this point, the timestep counter and simulation time have already been updated. Derived
-     * implementations may override this method if needed.
-     */
-    virtual void post_step() {}
 
   protected:
     PDEModelType model; ///< PDE model instance.
 
-    size_t steps = 0;       ///< Number of completed time steps.
-    amrex::Real time = 0.0; ///< Current simulation time.
+    size_t steps = 0;       ///< Number of completed time steps; initially zero.
+    amrex::Real time = 0.0; ///< Current simulation time; initially zero.
+
+    HookManager hooks; ///< Manager responsible for registering and dispatching scheduled callbacks.
 };
 
 } // namespace treesap

@@ -7,18 +7,22 @@
 #include <AMReX_Print.H>
 
 // TreESaP includes
+#include "integrators/HookManager.hpp"
 #include "integrators/SingleLevelEulerIntegrator.hpp"
 #include "integrators/SingleLevelRK4Integrator.hpp"
 #include "pde-model/ABLPDEModel.hpp"
+#include "pde-model/PDEModel.hpp"
+#include "pde-model/boundary-conditions/DirichletBC.hpp"
+#include "pde-model/initial-conditions/ConstInit.hpp"
 #include "pde-model/initial-conditions/FunctionInit.hpp"
+#include "pde-model/rhs-decorators/ABLDecorator.hpp"
+#include "pde-model/rhs-decorators/NoOpRHS.hpp"
+#include "tensor/named_tensors.hpp"
+#include "tensor/tensor_operations.hpp"
+#include "util/ScopedTimer.hpp"
 
 // our files
 #include "WaveEqnRHS.hpp"
-#include "pde-model/boundary-conditions/DirichletBC.hpp"
-#include "pde-model/rhs-decorators/ABLDecorator.hpp"
-#include "util/ScopedTimer.hpp"
-#include "tensor/named_tensors.hpp"
-#include "tensor/tensor_operations.hpp"
 
 void testSingleLevelEuler() {
 
@@ -102,9 +106,42 @@ void testSingleLevelRK4() {
     }
 }
 
+void testHooks() {
+    using RHSType = treesap::NoOpRHS<1, 1>;
+    using InitType = treesap::ConstInit<RHSType::ncomp>;
+    using ModelType = treesap::PDEModel<RHSType, InitType>;
+
+    amrex::Box dom_index({0, 0, 0}, {63, 63, 63});
+    amrex::RealBox dom_coords({-1.0, -1.0, -1.0}, {1.0, 1.0, 1.0});
+    int is_per[] = {0, 0, 0};
+    amrex::Geometry geom(dom_index, &dom_coords, amrex::CoordSys::cartesian, is_per);
+
+    RHSType rhs{};
+    InitType init{0.0};
+    ModelType model({"f"}, geom, 0.1, std::move(rhs), std::move(init));
+
+    treesap::SingleLevelEulerIntegrator<ModelType> integrator(model, {64, 64, 64});
+
+    integrator.registerHook(treesap::HookManager::StepSchedule(1, 0, 10),
+                            []() { amrex::AllPrint() << "1: StepSchedule(1, 0, 10)" << std::endl; });
+    integrator.registerHook(treesap::HookManager::StepSchedule(2, 5, 10),
+                            []() { amrex::AllPrint() << "2: StepSchedule(2, 5, 10)" << std::endl; });
+
+    integrator.registerHook(treesap::HookManager::TimeSchedule(1.0, 0.0, 5.1),
+                            []() { amrex::AllPrint() << "3: TimeSchedule(1.0, 0, 5.1)" << std::endl; });
+    integrator.registerHook(treesap::HookManager::TimeSchedule(2.0, 5.0, 10.1),
+                            []() { amrex::AllPrint() << "4: TimeSchedule(5.0, 5.0, 10.1)" << std::endl; });
+
+    integrator.initialise();
+    for (size_t i = 0; i < 200; ++i) {
+        integrator.step();
+    }
+}
+
 int main(int argc, char** argv) {
     amrex::Initialize(argc, argv);
     {
+        testHooks();
         testSingleLevelEuler();
         testSingleLevelRK4();
     }

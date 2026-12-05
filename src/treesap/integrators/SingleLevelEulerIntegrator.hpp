@@ -10,6 +10,7 @@
 #include "AMReX_Array4.H"
 #include "AMReX_MFIter.H"
 #include "SingleLevelIntegrator.hpp"
+#include "util/static_for.hpp"
 
 namespace treesap {
 

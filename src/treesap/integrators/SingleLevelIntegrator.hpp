@@ -9,6 +9,10 @@
 
 #include "Integrator.hpp"
 #include "pde-model/PDEModelConcepts.hpp"
+#include "util/export/SingleLevelPlotExporter.hpp"
+#include <filesystem>
+#include <optional>
+namespace fs = std::filesystem;
 
 namespace treesap {
 
@@ -106,36 +110,32 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
     }
 
     /**
-     * @brief Perform operations immediately before advancing the solution.
+     * @brief Advance the solution by one time step.
+     * @return Width of the time step actually taken.
      *
      * Exports the current solution if an exporter has been configured and an export is due.
-     * Then fills the ghost cells of `state_current`, exchanging data between neighbouring boxes and
-     * applying the model's physical boundary conditions.
+     * Then fills the ghost cells of `state_current`, exchanging data between neighbouring boxes
+     * and applying the model's physical boundary conditions.
+     *
+     * Delegates the update to `computeNextState()`, passing the time-step hint supplied by the PDE
+     * model. The newly computed solution is written into `state_next`. The returned time-step width
+     * is used by the parent `Integrator` to update the simulation time.
+     *
+     * Finally, swaps `state_current` and `state_next`, making the newly computed solution the
+     * current state for the next time step.
      */
-    void pre_step() final override {
+    amrex::Real step_impl() final override {
         if (exporter) {
             exporter->exportIfNecessary(steps, time);
         }
 
         FillPatch(state_current, time);
+        amrex::Real dt = computeNextState(model.dt_hint());
+
+        std::swap(state_current, state_next);
+
+        return dt;
     }
-
-    /**
-     * @brief Advance the solution by one time step.
-     * @return Width of the time step actually taken.
-     *
-     * Delegates the update to `computeNextState()`, passing the time-step hint supplied by the PDE model.
-     * The returned time-step width is used by the parent `Integrator` to update the simulation time.
-     */
-    amrex::Real step_impl() final override { return computeNextState(model.dt_hint()); }
-
-    /**
-     * @brief Perform operations immediately after advancing the solution.
-     *
-     * Swaps the old and new state MultiFabs, making the newly computed solution the current state
-     * for the next time step.
-     */
-    void post_step() final override { std::swap(state_current, state_next); }
 
   protected:
     /**
