@@ -157,6 +157,22 @@ class Integrator {
         }
     }
 
+  public: // getters
+    /**
+     * @brief Returns a const reference to the PDE model.
+     */
+    const PDEModelType& get_model() { return model; }
+
+    /**
+     * @brief Returns the current simulation time.
+     */
+    amrex::Real get_time() { return time; }
+
+    /**
+     * @brief Returns the number of completed timesteps.
+     */
+    size_t get_steps() { return steps; }
+
   protected:
     /**
      * @brief Initialise the simulation state.

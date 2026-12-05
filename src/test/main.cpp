@@ -120,17 +120,21 @@ void testHooks() {
     InitType init{0.0};
     ModelType model({"f"}, geom, 0.1, std::move(rhs), std::move(init));
 
-    treesap::SingleLevelEulerIntegrator<ModelType> integrator(model, {64, 64, 64});
+    treesap::SingleLevelRK4Integrator<ModelType> integrator(model, {64, 64, 64});
 
-    integrator.registerHook(treesap::HookManager::StepSchedule(1, 0, 10),
-                            []() { amrex::AllPrint() << "1: StepSchedule(1, 0, 10)" << std::endl; });
-    integrator.registerHook(treesap::HookManager::StepSchedule(2, 5, 10),
-                            []() { amrex::AllPrint() << "2: StepSchedule(2, 5, 10)" << std::endl; });
+    integrator.registerHook(treesap::HookManager::StepSchedule(1, 0, 10), [&]() {
+        amrex::AllPrint() << "1: StepSchedule(1, 0, 10) - step " << integrator.get_steps() << std::endl;
+    });
+    integrator.registerHook(treesap::HookManager::StepSchedule(2, 5, 10), [&]() {
+        amrex::AllPrint() << "2: StepSchedule(2, 5, 10) - step " << integrator.get_steps() << std::endl;
+    });
 
-    integrator.registerHook(treesap::HookManager::TimeSchedule(1.0, 0.0, 5.1),
-                            []() { amrex::AllPrint() << "3: TimeSchedule(1.0, 0, 5.1)" << std::endl; });
-    integrator.registerHook(treesap::HookManager::TimeSchedule(2.0, 5.0, 10.1),
-                            []() { amrex::AllPrint() << "4: TimeSchedule(5.0, 5.0, 10.1)" << std::endl; });
+    integrator.registerHook(treesap::HookManager::TimeSchedule(1.0, 0.0, 5.1), [&]() {
+        amrex::AllPrint() << "3: TimeSchedule(1.0, 0, 5.1) - time " << integrator.get_time() << std::endl;
+    });
+    integrator.registerHook(treesap::HookManager::TimeSchedule(2.0, 5.0, 10.1), [&]() {
+        amrex::AllPrint() << "4: TimeSchedule(2.0, 5.0, 10.1) - time " << integrator.get_time() << std::endl;
+    });
 
     integrator.initialise();
     for (size_t i = 0; i < 200; ++i) {
