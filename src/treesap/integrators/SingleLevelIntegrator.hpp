@@ -117,6 +117,7 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
         return amrex::MultiFab(ba, dm, ncomp_, ngrow_);
     }
 
+  protected:
     /**
      * @brief Initialise the single-level solution.
      *
@@ -178,7 +179,6 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
         return dt;
     }
 
-  protected:
     /**
      * @brief Compute the new solution from the current state.
      * @param dt_hint Suggested time-step width supplied by the PDE model.
