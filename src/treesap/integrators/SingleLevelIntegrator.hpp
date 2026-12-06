@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "AMReX_MultiFab.H"
 #include "Integrator.hpp"
 #include "pde-model/PDEModelConcepts.hpp"
 #include "util/export/SingleLevelPlotExporter.hpp"
@@ -74,6 +75,46 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
      */
     void configureExporter(const fs::path& path, int export_interval) {
         exporter.emplace(state_current, model.get_geometry(), model.get_comp_names(), path, export_interval);
+    }
+
+    /**
+     * @brief Returns a const reference to the current simulation state.
+     *
+     * The returned MultiFab is owned and managed by the integrator. Its contents
+     * may only be modified by the integrator itself.
+     *
+     * By default, the state is returned as-is. If `do_fillpatch` is true, a
+     * FillPatch operation is performed beforehand to fill the ghost cells at the
+     * current simulation time.
+     *
+     * @param do_fillpatch Whether to fill the ghost cells before returning; defaults to `false`.
+     * @return Const reference to the current state MultiFab.
+     */
+    const amrex::MultiFab& get_state(bool fill_ghost_cells = false) {
+        if (fill_ghost_cells) {
+            FillPatch(state_current, time);
+        }
+        return state_current;
+    }
+
+    /**
+     * @brief Creates an independently allocated MultiFab with the same layout as the current simulation state.
+     *
+     * The returned MultiFab uses the same BoxArray and DistributionMapping as
+     * the integrator's state, making it suitable for storing auxiliary data
+     * associated with the simulation grid. It is not initialised with the
+     * contents of the simulation state.
+     *
+     * The caller owns the returned MultiFab and is responsible for its lifetime.
+     * This is intended, for example, for allocating persistent scratch storage
+     * used by hooks or other user-defined operations.
+     *
+     * @param ncomp_ Number of components; defaults to the integrator's `ncomp`.
+     * @param ngrow_ Number of ghost cells; defaults to `0`.
+     * @return A newly allocated MultiFab compatible with the current state layout.
+     */
+    amrex::MultiFab make_scratch_multifab(int ncomp_ = ncomp, int ngrow_ = 0) const {
+        return amrex::MultiFab(ba, dm, ncomp_, ngrow_);
     }
 
     /**
