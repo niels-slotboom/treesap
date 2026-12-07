@@ -13,8 +13,8 @@
 #include <AMReX_Array4.H>
 #include <AMReX_Geometry.H>
 
-#include "util/cexprmath.hpp"
 #include "util/IndexArray.hpp"
+#include "util/cexprmath.hpp"
 
 #include <cstdint>
 #include <type_traits>
@@ -34,8 +34,8 @@ namespace stencil_impl {
 
 /**
  * @namespace treesap::stencil_impl::weights
- * @brief Defines `constexpr`-evaluable functions to compute finite-difference stencil coefficients for arbitrary
- * stencil widths, for centred first-, second- and third-derivative stencils.
+ * @brief Defines `constexpr`-evaluable functions to compute finite-difference stencil weights/coefficients for
+ * arbitrary stencil widths, for centred first-, second- and third-derivative stencils.
  *
  * The coefficients are one-dimensional and can be used to construct both unmixed and mixed derivatives.
  *

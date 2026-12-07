@@ -20,7 +20,7 @@ namespace treesap {
  *
  * Provides `constexpr` implementations of the factorial function, binomial coefficients, positive integer powers, the
  * \f$(-1)^n\f$ sign function, and generalised harmonic numbers \f$H_{n,m}\f$. This namespace is primarily used in the
- * stencil coefficient implementations in `util/stencil.hpp`.
+ * stencil coefficient implementations in `stencil/stencil_impl.hpp`.
  */
 namespace cexprmath {
 /**
