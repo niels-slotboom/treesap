@@ -13,9 +13,11 @@
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <ranges>
 #include <sstream>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include <AMReX_Print.H>
 
@@ -39,9 +41,11 @@ class ScopedTimer {
      * @brief Holds accumulated timing statistics for a named timer.
      */
     struct TimerStats {
-        Duration total_duration{0};  ///< Cumulative duration across all runs.
-        double sum_squares_us = 0.0; ///< Sum of squared durations in microseconds for variance computation.
-        size_t count = 0;            ///< Total number of executions.
+        Duration total_duration{0};              ///< Cumulative duration across all runs.
+        Duration min_duration = Duration::max(); ///< Minimum execution duration.
+        Duration max_duration{0};                ///< Maximum execution duration.
+        double sum_squares_us = 0.0;             ///< Sum of squared durations in microseconds for variance computation.
+        size_t count = 0;                        ///< Total number of executions.
     };
 
   public:
@@ -64,6 +68,8 @@ class ScopedTimer {
         // update aggregated stats
         auto& stats = totals_counts[timer_name];
         stats.total_duration += elapsed;
+        stats.min_duration = std::min(stats.min_duration, elapsed);
+        stats.max_duration = std::max(stats.max_duration, elapsed);
         stats.sum_squares_us += elapsed_us * elapsed_us;
         stats.count++;
 
@@ -82,6 +88,8 @@ class ScopedTimer {
         amrex::AllPrint() << "[Timer: " << timer_name << "] "
                           << "Run: " << formatDuration(elapsed) << " | "
                           << "Total: " << formatDuration(stats.total_duration) << " | "
+                          << "Min: " << formatDuration(stats.min_duration) << " | "
+                          << "Max: " << formatDuration(stats.max_duration) << " | "
                           << "Avg: " << formatDuration(avg_duration) << " | "
                           << "StdDev: " << formatDuration(stdev_duration) << " (" << stats.count << " runs)\n";
     }
@@ -89,8 +97,9 @@ class ScopedTimer {
     /**
      * @brief Prints a sorted profiling overview table with left-aligned timer names and clean spacing.
      *
-     * The overview lists the total execution count, total execution time, average execution time and standard deviation
-     * of each named timer that was used one or multiple times up to the point of calling `printOverview()`.
+     * The overview lists the total execution count, total execution time, minimum execution time, maximum execution
+     * time, average execution time and standard deviation of each named timer that was used one or multiple times
+     * up to the point of calling `printOverview()`.
      */
     static void printOverview() {
         amrex::AllPrint() << "--- --- --- ScopedTimer Profiling Overview --- --- ---" << std::endl;
@@ -113,6 +122,8 @@ class ScopedTimer {
                       << "Executions: " << std::setw(6) << stats.count << " | "
                       << "Total: " << std::setw(8) << formatDuration(stats.total_duration) << " | "
                       << "Avg: " << std::setw(8) << formatDuration(avg_duration) << " | "
+                      << "Min: " << std::setw(8) << formatDuration(stats.min_duration) << " | "
+                      << "Max: " << std::setw(8) << formatDuration(stats.max_duration) << " | "
                       << "StdDev: " << std::setw(9) << formatDuration(stdev_duration) << std::endl;
         }
     }
