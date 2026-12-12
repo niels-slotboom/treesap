@@ -67,6 +67,9 @@ class ScopedTimer {
         stats.sum_squares_us += elapsed_us * elapsed_us;
         stats.count++;
 
+        if (!printing_enabled)
+            return;
+
         Duration avg_duration = stats.total_duration / stats.count;
 
         // compute standard deviation in microseconds
@@ -145,7 +148,10 @@ class ScopedTimer {
         totals_counts; ///< Global map storing aggregated statistics for all timers.
 
   public:
-    inline static bool enabled = false; ///< Global switch to enable or disable timer logging and collection.
+    inline static bool enabled =
+        true; ///< Global switch to completely enable or disable ScopedTimer logging and printing.
+    inline static bool printing_enabled =
+        false; ///< Global switch to disable printing in constructors and destructors; overview still printable
 };
 
 } // namespace treesap
