@@ -51,13 +51,13 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
     /**
      * @brief Construct a single-level integrator for a PDE model.
      * @param model_ PDE model instance.
-     * @param block_size Maximum box dimensions used to partition the computational domain.
+     * @param max_box_size Maximum box dimensions used to partition the computational domain.
      *
      * Constructs the box array from the model geometry, creates its distribution mapping, and allocates
      * the old and new state MultiFabs with the component count and ghost-cell width specified by the model.
      */
-    SingleLevelIntegrator(PDEModelType model_, const amrex::IntVect& block_size)
-        : Base(std::move(model_)), ba(makeBoxArray(model.get_geometry(), block_size)), dm(ba),
+    SingleLevelIntegrator(PDEModelType model_, const amrex::IntVect& max_box_size)
+        : Base(std::move(model_)), ba(makeBoxArray(model.get_geometry(), max_box_size)), dm(ba),
           state_current(ba, dm, ncomp, ngrow), state_next(ba, dm, ncomp, ngrow) {}
 
     /**
@@ -220,12 +220,12 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
     /**
      * @brief Create a box array covering the computational domain.
      * @param geom Domain geometry.
-     * @param block_size Maximum box dimensions used for partitioning.
-     * @return Box array covering the domain, partitioned according to `block_size`.
+     * @param max_box_size  Maximum box dimensions used to partition the computational domain.
+     * @return Box array covering the domain, partitioned according to `max_box_size`.
      */
-    static amrex::BoxArray makeBoxArray(const amrex::Geometry& geom, const amrex::IntVect& block_size) {
+    static amrex::BoxArray makeBoxArray(const amrex::Geometry& geom, const amrex::IntVect& max_box_size) {
         amrex::BoxArray result(geom.Domain());
-        result.maxSize(block_size);
+        result.maxSize(max_box_size);
         return result;
     }
 

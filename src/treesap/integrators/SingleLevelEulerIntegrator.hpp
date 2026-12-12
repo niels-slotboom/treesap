@@ -48,10 +48,10 @@ class SingleLevelEulerIntegrator final : public SingleLevelIntegrator<PDEModelTy
     /**
      * @brief Initialize the Runge-Kutta 4 integrator.
      * @param model_ PDE model instance.
-     * @param block_size Block size for box array partition.
+     * @param max_box_size Maximum box dimensions used to partition the computational domain.
      */
-    SingleLevelEulerIntegrator(PDEModelType model_, const amrex::IntVect& block_size)
-        : Base(std::move(model_), block_size) {}
+    SingleLevelEulerIntegrator(PDEModelType model_, const amrex::IntVect& max_box_size)
+        : Base(std::move(model_), max_box_size) {}
 
   protected:
     /**

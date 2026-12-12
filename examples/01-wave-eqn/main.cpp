@@ -7,18 +7,18 @@
  */
 
 // AMReX includes
-#include "AMReX_Box.H"
-#include "AMReX_CoordSys.H"
-#include "AMReX_Geometry.H"
-#include "AMReX_RealBox.H"
 #include <AMReX.H>
+#include <AMReX_Box.H>
+#include <AMReX_CoordSys.H>
+#include <AMReX_Geometry.H>
+#include <AMReX_RealBox.H>
 
 // TreESaP includes
-#include "integrators/SingleLevelRK4Integrator.hpp"
-#include "pde-model/PDEModel.hpp"
-#include "pde-model/boundary-conditions/DirichletBC.hpp"
-#include "pde-model/initial-conditions/FunctionInit.hpp"
-#include "util/ScopedTimer.hpp"
+#include <integrators/SingleLevelRK4Integrator.hpp>
+#include <pde-model/PDEModel.hpp>
+#include <pde-model/boundary-conditions/DirichletBC.hpp>
+#include <pde-model/initial-conditions/FunctionInit.hpp>
+#include <util/ScopedTimer.hpp>
 
 // our files
 #include "WaveEqnRHS.hpp"
