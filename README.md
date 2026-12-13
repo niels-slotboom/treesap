@@ -25,6 +25,8 @@ The library's core features comprise:
 
 - **Time integrators**: An abstract base class/interface defined by `treesap::Integrator` and `treesap::SingleLevelIntegrator`, as well as concrete implementations `treesap::SingleLevelRK4Integrator` and `treesap::SingleLevelEulerIntegrator`;
 
+- **Post-Step Hooks**: Users may inject custom code in the form of hooks, to be executed on a user-definable schedule following the time-integration steps.
+
 - **Statically Unrolled Derivative Stencils**: The `treesap::stencil` namespace implements centered first-, second- and third-order derivative stencils for arbitrary stencil widths, fully unrolled at compile time to remove call overhead while retatining readable code;
 
 - **Statically Resolved Tensor Aliasing**: The `treesap::tensor` namespace provides an aliasing system for tensors, which greatly improves code readability by handling indexing arithmetic of `amrex::MultiFab` components with no incurred runtime overhead;
@@ -54,4 +56,4 @@ FetchContent_MakeAvailable(treesap)
 ```
 Downstream targets must then link against the `treesap` `INTERFACE` target.
 
-Alternatively, the library can be installed as a CMake package and then added to any other project.
+Alternatively, the library can be installed as a local CMake package and then added to any other project.
