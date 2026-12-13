@@ -32,18 +32,14 @@ namespace treesap {
 template <typename RHSType, int order_ = RHSType::ngrow>
     requires RHSConcept<RHSType>
 struct KODecorator {
-    /// Number of components.
-    static constexpr int ncomp = RHSType::ncomp;
+    static constexpr int ncomp = RHSType::ncomp; ///< Number of components.
 
-    /// Number of ghost cells.
-    static constexpr int ngrow = RHSType::ngrow;
+    static constexpr int ngrow = RHSType::ngrow; ///< Ghost cell halo width.
 
-    /// Order of the Kreiss-Oliger operator
-    static constexpr int order = order_;
+    static constexpr int order = order_; ///< Order of the Kreiss-Oliger operator
     static_assert(order > 0 && order <= ngrow);
 
-    // Forward RHSType workspace
-    using Workspace = typename RHSType::Workspace;
+    using Workspace = typename RHSType::Workspace; ///< Forwarded RHSType workspace
 
     /**
      * @brief Evaluate the decorated right-hand side with added dissipation.

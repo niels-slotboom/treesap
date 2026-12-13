@@ -26,7 +26,7 @@ template <int comp_base_ = 0, int dim_ = 3, typename ArrayType = const amrex::Re
 struct SymRank2Alias : public TensorAliasBase<SymRank2Alias<comp_base_, dim_, ArrayType>, comp_base_,
                                               (dim_ * (dim_ + 1)) / 2, 2, dim_, ArrayType> {
     using Base = TensorAliasBase<SymRank2Alias<comp_base_, dim_, ArrayType>, comp_base_, (dim_ * (dim_ + 1)) / 2, 2,
-                                 dim_, ArrayType>;
+                                 dim_, ArrayType>; ///< Type alias of the base class.
     using Base::dim;
     using Base::ncomp;
     using Base::next;

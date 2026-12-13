@@ -27,10 +27,10 @@ template <int ncomp_> struct ConstInit {
 
     /**
      * @brief Returns the constant `value`.
+     * @tparam comp Component index in the MultiFab component range.
      * @param x \f$x\f$-coordinate.
      * @param y \f$y\f$-coordinate.
      * @param z \f$z\f$-coordinate.
-     * @param comp Component index in the MultiFab component range.
      * @return Constant `value`.
      */
     template <int comp>

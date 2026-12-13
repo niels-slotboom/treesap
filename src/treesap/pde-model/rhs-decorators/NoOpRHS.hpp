@@ -18,8 +18,8 @@ namespace treesap {
  * @note Satisfies `treesap::RHSConcept`.
  */
 template <int ncomp_, int ngrow_> struct NoOpRHS {
-    static constexpr int ncomp = ncomp_;
-    static constexpr int ngrow = ngrow_;
+    static constexpr int ncomp = ncomp_; ///< Number of components.
+    static constexpr int ngrow = ngrow_; ///< Ghost cell halo width.
 
     struct Workspace {}; // empty workspace; no temporaries
 

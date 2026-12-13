@@ -3,7 +3,8 @@
 // Copyright (c) 2026 Niels Slotboom
 
 /**
- * @file Provides `treesap::HookManager`, `treesap::HookManager::Hook`, `treesap::HookManager::StepSchedule` and
+ * @file
+ * @brief Provides `treesap::HookManager`, `treesap::HookManager::Hook`, `treesap::HookManager::StepSchedule` and
  * `treesap::HookManager::TimeSchedule`.
  */
 
@@ -62,6 +63,12 @@ class HookManager {
      * current step and the configured scheduling parameters.
      */
     struct StepSchedule {
+        /**
+         * @brief Constructs a `StepSchedule`.
+         * @param interval_ Execution interval, defaults to 1.
+         * @param start_ First execution step, defaults to 0.
+         * @param end_ Exclusive execution end step, defaults to the largest possible `size_t`.
+         */
         StepSchedule(size_t interval_ = 1, size_t start_ = 0, size_t end_ = std::numeric_limits<size_t>::max())
             : interval(interval_), start(start_), end(end_) {
 
@@ -74,10 +81,16 @@ class HookManager {
             }
         }
 
-        size_t interval;
-        size_t start;
-        size_t end;
+        size_t interval; ///< Dispatch interval; Executions at first step with step == start, start + interval,
+                         ///< start + 2 * interval, ...
+        size_t start;    ///< Inclusive start of dispatch schedule.
+        size_t end;      ///< Exclusive end of dispatch schedule.
 
+        /**
+         * @brief Decides whether the callable should be dispatched based on the schedule parameters.
+         * @param step Current simulation step.
+         * @return true if callable should be dispatched, false otherwise.
+         */
         bool shouldDispatch(size_t step) const { return step >= start && step < end && (step - start) % interval == 0; }
     };
 
@@ -107,6 +120,12 @@ class HookManager {
      * once, rather than three times.
      */
     struct TimeSchedule {
+        /**
+         * @brief Constructs a `TimeSchedule`.
+         * @param interval_ Execution interval, defaults to 1.
+         * @param start_ Time of first execution, defaults to 0.
+         * @param end_ Exclusive execution end time, defaults to the largest possible `amrex::Real`.
+         */
         TimeSchedule(amrex::Real interval_ = 1.0, amrex::Real start_ = 0.0,
                      amrex::Real end_ = std::numeric_limits<amrex::Real>::max())
             : interval(interval_), start(start_), end(end_) {
@@ -124,10 +143,16 @@ class HookManager {
             }
         }
 
-        amrex::Real interval;
-        amrex::Real start;
-        amrex::Real end;
+        amrex::Real interval; ///< Dispatch interval; Executions at first step with time > start, start + interval,
+                              ///< start + 2 * interval, ...
+        amrex::Real start;    ///< Inclusive start of dispatch schedule.
+        amrex::Real end;      ///< Exclusive end of dispatch schedule.
 
+        /**
+         * @brief Decides whether the callable should be dispatched based on the schedule parameters.
+         * @param time Current simulation time.
+         * @return true if callable should be dispatched, false otherwise.
+         */
         bool shouldDispatch(amrex::Real time) {
             if (time < start)
                 return false;

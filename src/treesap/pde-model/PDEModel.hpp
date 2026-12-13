@@ -31,29 +31,29 @@ namespace treesap {
  * \f]
  * where \f$t\f$ is the time variable and \f$\Phi\f$ the state vector of the evolved fields.
  */
-template <typename RHSType, typename InitType, typename BCType = NoOpBC<RHSType::ncomp, RHSType::ngrow>>
-    requires RHSConcept<RHSType> && BCConcept<BCType> && InitConcept<InitType>
+template <typename RHSType_, typename InitType_, typename BCType_ = NoOpBC<RHSType_::ncomp, RHSType_::ngrow>>
+    requires RHSConcept<RHSType_> && BCConcept<BCType_> && InitConcept<InitType_>
 class PDEModel {
   public: // forward constants and types
     /// Number of field components in \f$\Phi\f$
-    static constexpr int ncomp = RHSType::ncomp;
+    static constexpr int ncomp = RHSType_::ncomp;
 
     /// Number of ghost cells.
-    static constexpr int ngrow = RHSType::ngrow;
+    static constexpr int ngrow = RHSType_::ngrow;
 
     /// Right-hand side functor type.
-    using rhs_t = RHSType;
+    using RHSType = RHSType_;
 
     /// Initial condition functor type.
-    using init_t = InitType;
+    using InitType = InitType_;
 
     /// Boundary condition functor type.
-    using bc_t = BCType;
+    using BCType = BCType_;
 
     // check if the template parameters are compatible
-    static_assert(InitType::ncomp == ncomp);
-    static_assert(BCType::ncomp == ncomp);
-    static_assert(BCType::ngrow == ngrow);
+    static_assert(InitType_::ncomp == ncomp);
+    static_assert(BCType_::ncomp == ncomp);
+    static_assert(BCType_::ngrow == ngrow);
 
   public:
     // generic interface to initialise and retrieve the members of the collection of things constituting a PDEModel
@@ -66,9 +66,10 @@ class PDEModel {
      * @param rhs Right-hand side functor object.
      * @param init Initial condition functor object.
      * @param bc Boundary condition functor object.
+     * @param bc_recs Boundary condition records.
      */
-    PDEModel(amrex::Vector<std::string> comp_names, amrex::Geometry geom, amrex::Real dt, RHSType rhs, InitType init,
-             BCType bc = BCType{},
+    PDEModel(amrex::Vector<std::string> comp_names, amrex::Geometry geom, amrex::Real dt, RHSType_ rhs, InitType_ init,
+             BCType_ bc = BCType_{},
              amrex::Vector<amrex::BCRec> bc_recs = amrex::Vector<amrex::BCRec>(
                  ncomp,
                  amrex::BCRec(AMREX_D_DECL(amrex::BCType::int_dir, amrex::BCType::int_dir, amrex::BCType::int_dir),
@@ -80,19 +81,19 @@ class PDEModel {
      * @brief Get the right-hand side functor object.
      * @return Reference to the right-hand side functor object.
      */
-    const RHSType& get_rhs() const { return rhs; }
+    const RHSType_& get_rhs() const { return rhs; }
 
     /**
      * @brief Get the initial condition functor object.
      * @return Reference to the initial condition functor object.
      */
-    const InitType& get_init() const { return init; }
+    const InitType_& get_init() const { return init; }
 
     /**
      * @brief Get the boundary condition functor object.
      * @return Reference to the boundary condition functor object.
      */
-    const BCType& get_bc() const { return bc; }
+    const BCType_& get_bc() const { return bc; }
 
     /**
      * @brief Get the boundary condition records.

@@ -1133,7 +1133,12 @@ RECURSIVE              = YES
 # run.
 
 EXCLUDE                = examples/01-wave-eqn/WaveEqnRHS.hpp \
-                         examples/01-wave-eqn/main.cpp
+                         examples/01-wave-eqn/main.cpp \
+                         examples/02-temporaries/NonLinearRHS.hpp \
+                         examples/02-temporaries/main.cpp \
+                         examples/03-hooks/aliases.hpp \
+                         examples/03-hooks/PseudoWaveEqnRHS.hpp \
+                         examples/03-hooks/main.cpp
 
 # The EXCLUDE_SYMLINKS tag can be used to select whether or not files or
 # directories that are symbolic links (a Unix file system feature) are excluded

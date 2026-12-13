@@ -64,10 +64,10 @@ template <int ncomp_> struct FunctionInit {
 
     /**
      * @brief Device-friendly call operator (evaluates the compiled parser executor).
+     * @tparam comp Component index in the MultiFab component range.
      * @param x \f$x\f$-coordinate.
      * @param y \f$y\f$-coordinate.
      * @param z \f$z\f$-coordinate.
-     * @param comp Component index in the MultiFab component range.
      * @return Evaluated real value.
      */
     template <int comp>

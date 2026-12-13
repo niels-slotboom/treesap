@@ -117,18 +117,18 @@ concept PDEModelConcept = requires {
     typename std::integral_constant<int, M::ngrow>;
     requires M::ncomp > 0;
     requires M::ngrow >= 0;
-    typename M::rhs_t;
-    typename M::init_t;
-    typename M::bc_t;
+    typename M::RHSType;
+    typename M::InitType;
+    typename M::BCType;
 } && requires(M m) {
-    requires RHSConcept<typename M::rhs_t>;
-    { m.get_rhs() } -> std::same_as<const typename M::rhs_t&>;
+    requires RHSConcept<typename M::RHSType>;
+    { m.get_rhs() } -> std::same_as<const typename M::RHSType&>;
 
-    requires InitConcept<typename M::init_t>;
-    { m.get_init() } -> std::same_as<const typename M::init_t&>;
+    requires InitConcept<typename M::InitType>;
+    { m.get_init() } -> std::same_as<const typename M::InitType&>;
 
-    requires BCConcept<typename M::bc_t>;
-    { m.get_bc() } -> std::same_as<const typename M::bc_t&>;
+    requires BCConcept<typename M::BCType>;
+    { m.get_bc() } -> std::same_as<const typename M::BCType&>;
     { m.get_bc_recs() } -> std::convertible_to<const amrex::Vector<amrex::BCRec>&>;
 
     { m.get_geometry() } -> std::same_as<const amrex::Geometry&>;

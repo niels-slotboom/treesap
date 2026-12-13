@@ -205,7 +205,7 @@ struct derivative_impl {
  */
 template <IndexArray<1> directions, int ngrow, bool apply_grid_scaling, typename ArrayType>
 struct derivative_impl<1, directions, ngrow, apply_grid_scaling, ArrayType> {
-    static constexpr int dir = directions[0];
+    static constexpr int dir = directions[0]; ///< Explicitly extracted derivative direction.
 
     static_assert(dir >= 0 && dir <= 2);
 
@@ -256,8 +256,8 @@ struct derivative_impl<1, directions, ngrow, apply_grid_scaling, ArrayType> {
  */
 template <IndexArray<2> directions, int ngrow, bool apply_grid_scaling, typename ArrayType>
 struct derivative_impl<2, directions, ngrow, apply_grid_scaling, ArrayType> {
-    static constexpr int dir0 = directions[0];
-    static constexpr int dir1 = directions[1];
+    static constexpr int dir0 = directions[0]; ///< Explicitly extracted derivative direction.
+    static constexpr int dir1 = directions[1]; ///< Explicitly extracted derivative direction.
 
     static_assert(dir0 >= 0 && dir0 <= 2);
     static_assert(dir1 >= 0 && dir1 <= 2);
@@ -335,9 +335,9 @@ struct derivative_impl<2, directions, ngrow, apply_grid_scaling, ArrayType> {
  */
 template <IndexArray<3> directions, int ngrow, bool apply_grid_scaling, typename ArrayType>
 struct derivative_impl<3, directions, ngrow, apply_grid_scaling, ArrayType> {
-    static constexpr int dir0 = directions[0];
-    static constexpr int dir1 = directions[1];
-    static constexpr int dir2 = directions[2];
+    static constexpr int dir0 = directions[0]; ///< Explicitly extracted derivative direction.
+    static constexpr int dir1 = directions[1]; ///< Explicitly extracted derivative direction.
+    static constexpr int dir2 = directions[2]; ///< Explicitly extracted derivative direction.
 
     static_assert(dir0 >= 0 && dir0 <= 2);
     static_assert(dir1 >= 0 && dir1 <= 2);

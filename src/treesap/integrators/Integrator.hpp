@@ -57,12 +57,12 @@ template <typename PDEModelType>
     requires PDEModelConcept<PDEModelType>
 class Integrator {
   protected:
-    static constexpr int ncomp = PDEModelType::ncomp;
-    static constexpr int ngrow = PDEModelType::ngrow;
+    static constexpr int ncomp = PDEModelType::ncomp; ///< Number of components.
+    static constexpr int ngrow = PDEModelType::ngrow; ///< Ghost cell halo width.
 
-    using RHSType = typename PDEModelType::rhs_t;
-    using InitType = typename PDEModelType::init_t;
-    using BCType = typename PDEModelType::bc_t;
+    using RHSType = typename PDEModelType::RHSType;   ///< Right-hand side functor type.
+    using InitType = typename PDEModelType::InitType; ///< Initial condition functor type.
+    using BCType = typename PDEModelType::BCType;     ///< Boundary condition functor type.
 
   public:
     /**
@@ -78,8 +78,8 @@ class Integrator {
     // Delete copy semantics, default move semantics
     Integrator(Integrator& other) = delete;
     Integrator& operator=(Integrator& other) = delete;
-    Integrator(Integrator&& other) = default;
-    Integrator& operator=(Integrator&& other) = default;
+    Integrator(Integrator&& other) = default;            ///< Default move constructor.
+    Integrator& operator=(Integrator&& other) = default; ///< Default move assignment.
 
     /**
      * @brief Destroy the Integrator object.

@@ -77,7 +77,7 @@ class SingleLevelRK4Integrator final : public SingleLevelIntegrator<PDEModelType
   public: // public interface
     /**
      * @brief Compute the new state using four Runge-Kutta stages.
-     * @param delta_time Size of the time step.
+     * @param dt Size of the time step.
      *
      * The update equation is
      * \f[

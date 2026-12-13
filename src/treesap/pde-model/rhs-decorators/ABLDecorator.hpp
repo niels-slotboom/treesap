@@ -9,9 +9,9 @@
 
 #pragma once
 
-#include "stencil/stencil.hpp"
 #include "../PDEModelConcepts.hpp"
 #include "NoOpRHS.hpp"
+#include "stencil/stencil.hpp"
 
 namespace treesap {
 
@@ -49,7 +49,7 @@ struct ABLDecorator {
     /// Number of ghost cells.
     static constexpr int ngrow = RHSType::ngrow;
 
-    // Forward RHSType workspace
+    /// Forwarded `RHSType` workspace
     using Workspace = typename RHSType::Workspace;
 
     /**

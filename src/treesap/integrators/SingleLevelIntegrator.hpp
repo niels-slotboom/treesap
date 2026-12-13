@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Niels Slotboom
 
 /**
- * @file Provides the partial implementation `treesap::SingleLevelIntegrator` of `treesap::Integrator`.
+ * @file
+ * @brief Provides the partial implementation `treesap::SingleLevelIntegrator` of `treesap::Integrator`.
  */
 
 #pragma once
@@ -34,18 +35,18 @@ template <typename PDEModelType>
     requires PDEModelConcept<PDEModelType>
 class SingleLevelIntegrator : public Integrator<PDEModelType> {
   protected:
-    using Base = Integrator<PDEModelType>;
+    using Base = Integrator<PDEModelType>; ///< Type of the base class.
 
-    using Base::ncomp;
-    using Base::ngrow;
+    using Base::ncomp; ///< Number of components.
+    using Base::ngrow; ///< Ghost cell halo width.
 
-    using typename Base::BCType;
-    using typename Base::InitType;
-    using typename Base::RHSType;
+    using typename Base::BCType;   ///< Boundary condition functor type.
+    using typename Base::InitType; ///< Initial condition functor type.
+    using typename Base::RHSType;  ///< Right-hand side functor type.
 
-    using Base::model;
-    using Base::steps;
-    using Base::time;
+    using Base::model; ///< Base-owned model instance.
+    using Base::steps; ///< Base-owned step count.
+    using Base::time;  ///< Base-owned simulation time.
 
   public:
     /**
@@ -83,11 +84,11 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
      * The returned MultiFab is owned and managed by the integrator. Its contents
      * may only be modified by the integrator itself.
      *
-     * By default, the state is returned as-is. If `do_fillpatch` is true, a
+     * By default, the state is returned as-is. If `fill_ghost_cells` is true, a
      * FillPatch operation is performed beforehand to fill the ghost cells at the
      * current simulation time.
      *
-     * @param do_fillpatch Whether to fill the ghost cells before returning; defaults to `false`.
+     * @param fill_ghost_cells Whether to fill the ghost cells before returning; defaults to `false`.
      * @return Const reference to the current state MultiFab.
      */
     const amrex::MultiFab& get_state(bool fill_ghost_cells = false) {

@@ -9,8 +9,8 @@
 namespace sim {
 
 template <int ngrow_> struct PseudoWaveEqnRHS {
-    static constexpr int ncomp = sim::ncomp;
-    static constexpr int ngrow = ngrow_;
+    static constexpr int ncomp = sim::ncomp; ///< Number of components.
+    static constexpr int ngrow = ngrow_;     ///< Ghost cell halo width.
 
     struct Workspace {};
 

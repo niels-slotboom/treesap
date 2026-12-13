@@ -87,7 +87,7 @@ AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE constexpr int alternating_sign(int k) {
 /**
  * @brief Computes the generalised harmonic number \f$H_{n,m}\f$.
  * @param n The amount of terms being summed.
- * @param k The exponent of the reciprocal integers.
+ * @param m The exponent of the reciprocal integers.
  * @return The generalised harmonic number \f$H_{n,m}\f$.
  * @note This function is `constexpr` evaluable.
  *

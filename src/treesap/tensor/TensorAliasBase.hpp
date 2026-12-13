@@ -176,7 +176,8 @@ struct TensorAliasBase {
      * `treesap::tensor::ScalarAlias`.
      */
     struct Temporary {
-        using TemporaryArrayType = std::remove_cv_t<ArrayType>;
+        using TemporaryArrayType = std::remove_cv_t<ArrayType>; ///< Array data type, matches the tensor's type but with
+                                                                ///< const-qualifications removed.
 
         /// @brief Mutable access to the stored component for the given tensor indices.
         AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE constexpr TemporaryArrayType&

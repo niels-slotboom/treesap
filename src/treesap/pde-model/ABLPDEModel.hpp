@@ -26,13 +26,16 @@ namespace treesap {
  *
  * For ABL implementation details, see `treesap::ABLDecorator`.
  */
-template <typename RHSType, typename InitType, typename ABLProfileType>
-class ABLPDEModel
-    : public PDEModel<ABLDecorator<RHSType, ABLProfileType>, InitType, DirichletBC<RHSType::ncomp, RHSType::ngrow>> {
-
-    using Base = PDEModel<ABLDecorator<RHSType, ABLProfileType>, InitType, DirichletBC<RHSType::ncomp, RHSType::ngrow>>;
-    using DecoratedRHSType = ABLDecorator<RHSType, ABLProfileType>;
-    using BCType = DirichletBC<RHSType::ncomp, RHSType::ngrow>;
+template <typename RHSType_, typename InitType_, typename ABLProfileType>
+class ABLPDEModel : public PDEModel<ABLDecorator<RHSType_, ABLProfileType>, InitType_,
+                                    DirichletBC<RHSType_::ncomp, RHSType_::ngrow>> {
+  public:
+    using Base = PDEModel<ABLDecorator<RHSType_, ABLProfileType>, InitType_,
+                          DirichletBC<RHSType_::ncomp, RHSType_::ngrow>>; ///< Base class type.
+    using RHSType =
+        ABLDecorator<RHSType_, ABLProfileType>; ///< Type alias for the user's RHSType_ decorated by an ABLDecorator.
+    using BCType = DirichletBC<RHSType_::ncomp, RHSType_::ngrow>; ///< Type alias for Dirichlet boundary conditions.
+    using InitType = InitType_;                                   ///< Initial condition functor type.
 
   public:
     /**
@@ -45,8 +48,8 @@ class ABLPDEModel
      * @param init Initial condition object.
      */
     ABLPDEModel(amrex::Vector<std::string> comp_names, amrex::Geometry geom, amrex::Real dt, RHSType rhs,
-                typename DecoratedRHSType::ABLData abl_data, InitType init)
-        : Base(std::move(comp_names), geom, dt, DecoratedRHSType{std::move(rhs), geom, abl_data}, std::move(init),
+                typename RHSType::ABLData abl_data, InitType init)
+        : Base(std::move(comp_names), geom, dt, RHSType{std::move(rhs), geom, abl_data}, std::move(init),
                BCType{abl_data.target_values}) {}
 };
 

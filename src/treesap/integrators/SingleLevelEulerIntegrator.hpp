@@ -56,7 +56,7 @@ class SingleLevelEulerIntegrator final : public SingleLevelIntegrator<PDEModelTy
   protected:
     /**
      * @brief Compute the new state with the Euler method.
-     * @param delta_time Size of the time step.
+     * @param dt Size of the time step.
      *
      * The update equation is
      * \f[

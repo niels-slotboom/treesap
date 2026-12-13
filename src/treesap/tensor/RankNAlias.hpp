@@ -27,8 +27,9 @@ namespace tensor {
 template <int comp_base_, int rank_, int dim_ = 3, typename ArrayType = const amrex::Real>
 struct RankNAlias : public TensorAliasBase<RankNAlias<comp_base_, rank_, dim_, ArrayType>, comp_base_,
                                            cexprmath::power(dim_, rank_), rank_, dim_, ArrayType> {
-    using Base = TensorAliasBase<RankNAlias<comp_base_, rank_, dim_, ArrayType>, comp_base_,
-                                 cexprmath::power(dim_, rank_), rank_, dim_, ArrayType>;
+    using Base =
+        TensorAliasBase<RankNAlias<comp_base_, rank_, dim_, ArrayType>, comp_base_, cexprmath::power(dim_, rank_),
+                        rank_, dim_, ArrayType>; ///< Type alias of the base class.
     using Base::dim;
     using Base::ncomp;
     using Base::next;
