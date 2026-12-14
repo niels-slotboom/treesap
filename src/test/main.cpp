@@ -19,6 +19,7 @@
 #include "pde-model/rhs-decorators/NoOpRHS.hpp"
 #include "tensor/named_tensors.hpp"
 #include "tensor/tensor_operations.hpp"
+#include "util/IndexArray.hpp"
 #include "util/ScopedTimer.hpp"
 
 // our files
@@ -142,9 +143,19 @@ void testHooks() {
     }
 }
 
+void testIndexArrayStructuredBindings() {
+    treesap::IndexArray<3> arr{1, 2, 3};
+    auto [a, b, c] = arr;
+    amrex::Print() << a << ", " << b << ", " << c << std::endl;
+
+    auto [d, e, f] = treesap::IndexArray<3>{4, 5, 6};
+    amrex::Print() << d << ", " << e << ", " << f << std::endl;
+}
+
 int main(int argc, char** argv) {
     amrex::Initialize(argc, argv);
     {
+        testIndexArrayStructuredBindings();
         testHooks();
         testSingleLevelEuler();
         testSingleLevelRK4();
