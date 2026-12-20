@@ -120,7 +120,7 @@ concept PDEModelConcept = requires {
     typename M::RHSType;
     typename M::InitType;
     typename M::BCType;
-} && requires(M m) {
+} && requires(const M& m) {
     requires RHSConcept<typename M::RHSType>;
     { m.get_rhs() } -> std::same_as<const typename M::RHSType&>;
 
