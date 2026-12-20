@@ -117,9 +117,17 @@ concept PDEModelConcept = requires {
     typename std::integral_constant<int, M::ngrow>;
     requires M::ncomp > 0;
     requires M::ngrow >= 0;
+
     typename M::RHSType;
+    requires M::RHSType::ncomp == M::ncomp;
+    requires M::RHSType::ngrow == M::ngrow;
+
     typename M::InitType;
+    requires M::InitType::ncomp == M::ncomp;
+
     typename M::BCType;
+    requires M::BCType::ncomp == M::ncomp;
+    requires M::BCType::ngrow == M::ngrow;
 } && requires(const M& m) {
     requires RHSConcept<typename M::RHSType>;
     { m.get_rhs() } -> std::same_as<const typename M::RHSType&>;
