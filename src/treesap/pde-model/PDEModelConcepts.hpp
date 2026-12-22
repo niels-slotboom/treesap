@@ -120,7 +120,7 @@ concept PDEModelConcept = requires {
     typename M::RHSType;
     typename M::InitType;
     typename M::BCType;
-} && requires(M m) {
+} && requires(M m, const amrex::Geometry& geom) {
     requires RHSConcept<typename M::RHSType>;
     { m.get_rhs() } -> std::same_as<const typename M::RHSType&>;
 
@@ -135,7 +135,8 @@ concept PDEModelConcept = requires {
 
     { m.get_comp_names() } -> std::convertible_to<amrex::Vector<std::string>>;
 
-    { m.dt_hint() } -> std::convertible_to<amrex::Real>;
+    { m.dt_hint(geom) } -> std::convertible_to<amrex::Real>; // for refined geometries
+    { m.dt_hint() } -> std::convertible_to<amrex::Real>;     // convenience overload which uses the domain geometry
 };
 
 } // namespace treesap

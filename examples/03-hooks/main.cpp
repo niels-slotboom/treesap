@@ -31,11 +31,10 @@ int main(int argc, char* argv[]) {
         int is_per[] = {1, 1, 1};
         amrex::Geometry geom(dom_index, &dom_coord, amrex::CoordSys::cartesian, is_per);
 
-        // compute timestep
-        amrex::Real dx = geom.CellSize(0);
-        amrex::Real dt = 4.0 / 3.0 * dx;
-        dt *= 0.7; // safety factor
-
+        // timestep CFL bound parameters
+        amrex::Real cfl_factor = 4.0 / 3.0;
+        cfl_factor *= 0.7;    // safety factor
+        int cfl_exponent = 1; // hyperbolic PDE
         constexpr int ngrow = 1;
 
         // set up types for PDE model
@@ -54,7 +53,8 @@ int main(int argc, char* argv[]) {
             "0.0",                                  // v_y
             "0.0"                                   // v_z
         });
-        ModelType model({"u_x", "u_y", "u_z", "v_x", "v_y", "v_z"}, geom, dt, std::move(rhs), std::move(init));
+        ModelType model({"u_x", "u_y", "u_z", "v_x", "v_y", "v_z"}, geom, cfl_factor, cfl_exponent, std::move(rhs),
+                        std::move(init));
 
         // --- set up integrator ---
         treesap::SingleLevelRK4Integrator<ModelType> integrator(model, {64, 64, 64});

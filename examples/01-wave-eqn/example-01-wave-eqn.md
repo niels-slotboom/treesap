@@ -232,11 +232,12 @@ amrex::Geometry geom(index_range, &coord_range, amrex::CoordSys::cartesian, is_p
 ```
 The `is_per` array filled with zeros tells `AMReX` that none of our domain boundaries are periodic; we will use Dirichlet boundary conditions. 
 
-Now that we have defined the domain, we can quickly follow it up with a definition of the grid spacing `dx` and the CFL-bound timestep `dt`, as well as specifying the compile-time constant `ngrow` which sets the stencil width:
+Now that we have defined the domain, we can quickly follow it up with a definition of the CFL factor and the CFL exponent, as well as specifying the compile-time constant `ngrow` which sets the stencil width:
 ```cpp
+// --- simulation parameters ---
 constexpr int ngrow = 1;
-amrex::Real dx = geom.CellSize(0);
-amrex::Real dt = std::sqrt(8.0 / 3.0) * dx; // we will use RK4, which at ngrow = 1 has this as a CFL bound in 3d
+amrex::Real cfl_factor = std::sqrt(8.0 / 3.0); // CFL factor for RK4 and ngrow = 1 RHS.
+int cfl_exponent = 1;      
 ```
 *Note: when experimenting with different* `ngrow` *values, the spectrum of the RHS operator changes, and the CFL bound needs to be adjusted accordingly. The same holds for changing to an integrator other than RK4, since the stability region will change.*
 
@@ -263,11 +264,12 @@ For our `RHSType`, we use our custom-implemented `WaveEqnRHS`, with the compile-
 
 To create instances of these types with the correct parameters and to put them together into a `ModelType model`, we simply call their constructors:
 ```cpp
-RHSType rhs{};                                              // RHS of the PDE
+// --- instantiate PDE model ---
+RHSType rhs{};                                                         // RHS of the PDE
 InitType init({"exp(-(x^2 + y^2 + z^2)/0.1^2)", "0.0", "0.0", "0.0"}); // functions used to initialise fields
 BCType bc{0.0, 0.0, 0.0, 0.0};                                         // boundary values set to 0
-ModelType model({"phi", "u_0", "u_1", "u_2"}, std::move(geom), dt, std::move(rhs), std::move(init),
-                std::move(bc));
+ModelType model({"phi", "u_0", "u_1", "u_2"}, std::move(geom), cfl_factor, cfl_exponent, std::move(rhs),
+                std::move(init), std::move(bc));
 
 ```
 The chosen math expressions for `init` create an initially stationary Gaussian profile; the array of zeros passed to `bc` means that the constant boundary value for each component is zero.

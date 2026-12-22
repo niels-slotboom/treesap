@@ -34,8 +34,8 @@ int main(int argc, char** argv) {
 
         // --- simulation parameters ---
         constexpr int ngrow = 1;
-        amrex::Real dx = geom.CellSize(0);
-        amrex::Real dt = std::sqrt(8.0 / 3.0) * dx; // we will use RK4, which at ngrow = 1 has this as a CFL bound in 3d
+        amrex::Real cfl_factor = std::sqrt(8.0 / 3.0); // CFL factor for RK4 and ngrow = 1 RHS.
+        int cfl_exponent = 1;                          // for hyperbolic PDE.
 
         // --- define types for the PDE model ---
         using RHSType = NonLinearRHS<ngrow>;                    // our custom wave equation RHS implementation
@@ -49,7 +49,8 @@ int main(int argc, char** argv) {
         RHSType rhs(0.1);                                        // RHS of the PDE
         InitType init({"exp(-(x^2 + y^2 + z^2)/0.1^2)", "0.0"}); // functions used to initialise fields
         BCType bc{0.0, 0.0};                                     // boundary values set to 0
-        ModelType model({"phi", "pi"}, std::move(geom), dt, std::move(rhs), std::move(init), std::move(bc));
+        ModelType model({"phi", "pi"}, std::move(geom), cfl_factor, cfl_exponent, std::move(rhs), std::move(init),
+                        std::move(bc));
 
         // --- set up integrator ---
         treesap::SingleLevelRK4Integrator<ModelType> integrator(std::move(model), {128, 128, 128});
