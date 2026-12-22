@@ -143,6 +143,8 @@ concept PDEModelConcept = requires {
 
     { m.get_comp_names() } -> std::convertible_to<amrex::Vector<std::string>>;
 
+    { m.get_cfl_exponent() } -> std::same_as<int>;
+
     { m.dt_hint(geom) } -> std::convertible_to<amrex::Real>; // for refined geometries
     { m.dt_hint() } -> std::convertible_to<amrex::Real>;     // convenience overload which uses the domain geometry
 };

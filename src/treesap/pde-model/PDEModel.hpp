@@ -63,7 +63,8 @@ class PDEModel {
      * @brief Initialize the model container.
      * @param comp_names Names of the components.
      * @param geom Domain geometry.
-     * @param dt Time step width.
+     * @param cfl_factor The CFL proportionality factor \f$a\f$ in \f$\Delta t = a\Delta x^k\f$.
+     * @param cfl_exponent The CFL exponent \f$k\f$ in \f$\Delta t = a\Delta x^k\f$.
      * @param rhs Right-hand side functor object.
      * @param init Initial condition functor object.
      * @param bc Boundary condition functor object.
@@ -113,6 +114,12 @@ class PDEModel {
      * @return Reference to the vector of component names.
      */
     const auto& get_comp_names() const { return comp_names; }
+
+    /**
+     * @brief Get the CFL exponent.
+     * @return The CFL exponent.
+     */
+    int get_cfl_exponent() const { return cfl_exponent; }
 
     /**
      * @brief Get a hint for the timestep dt.
