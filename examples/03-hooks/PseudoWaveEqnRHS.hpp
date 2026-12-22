@@ -1,9 +1,15 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Niels Slotboom
+
+// AMReX includes
+#include <AMReX_GpuQualifiers.H>
+
+// TreESaP includes
 #include "pde-model/PDEModelConcepts.hpp"
 #include "stencil/tensor_stencil.hpp"
 #include "tensor/tensor_operations.hpp"
 
-#include <AMReX_GpuQualifiers.H>
-
+// our files
 #include "aliases.hpp"
 
 namespace sim {

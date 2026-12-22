@@ -1,5 +1,9 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Niels Slotboom
+
 #pragma once
 
+// TreESaP includes
 #include "tensor/RankNAlias.hpp"
 
 namespace sim {
