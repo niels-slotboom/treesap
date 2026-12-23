@@ -151,6 +151,8 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
                 });
             }
         }
+
+        FillPatch(state_current, time);
     }
 
     /**
@@ -173,8 +175,8 @@ class SingleLevelIntegrator : public Integrator<PDEModelType> {
             exporter->exportIfNecessary(steps, time);
         }
 
-        FillPatch(state_current, time);
         amrex::Real dt = computeNextState(model.dt_hint());
+        FillPatch(state_next, time);
 
         std::swap(state_current, state_next);
 
