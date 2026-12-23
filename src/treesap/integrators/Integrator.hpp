@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "AMReX_REAL.H"
 #include "HookManager.hpp"
 #include "pde-model/PDEModelConcepts.hpp"
 #include "util/ScopedTimer.hpp"
@@ -20,6 +21,7 @@
 #include <AMReX_MFIter.H>
 #include <AMReX_MultiFab.H>
 #include <AMReX_PhysBCFunct.H>
+#include <stdexcept>
 
 /**
  * @namespace treesap
@@ -115,10 +117,12 @@ class Integrator {
      * This allows hooks scheduled for the initial state to execute before
      * the first timestep is taken.
      */
-    void initialise() {
+    void initialise(amrex::Real time_ = 0.0) {
         {
             ScopedTimer timer("Integrator::initialise() [INIT]");
+            time = time_;
             initialise_impl();
+            is_initialised = true;
         }
         {
             ScopedTimer timer("Integrator::initialise() [HOOKS]");
@@ -145,6 +149,9 @@ class Integrator {
      * a different timestep width.
      */
     void step() {
+        if (!is_initialised) [[unlikely]] {
+            throw std::runtime_error("Integrator must be initialised before calling Integrator::step().");
+        }
         {
             ScopedTimer timer("Integrator::step() [STEP]");
             amrex::Real delta_time = step_impl();
@@ -203,6 +210,7 @@ class Integrator {
 
     size_t steps = 0;       ///< Number of completed time steps; initially zero.
     amrex::Real time = 0.0; ///< Current simulation time; initially zero.
+    bool is_initialised = false;
 
     HookManager hooks; ///< Manager responsible for registering and dispatching scheduled callbacks.
 };
