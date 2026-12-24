@@ -80,8 +80,8 @@ class Integrator {
     // Delete copy semantics, default move semantics
     Integrator(Integrator& other) = delete;
     Integrator& operator=(Integrator& other) = delete;
-    Integrator(Integrator&& other) = default;            ///< Default move constructor.
-    Integrator& operator=(Integrator&& other) = default; ///< Default move assignment.
+    Integrator(Integrator&& other) = delete;
+    Integrator& operator=(Integrator&& other) = delete;
 
     /**
      * @brief Destroy the Integrator object.
