@@ -12,7 +12,7 @@
 #include "AMReX_Interpolater.H"
 
 #include "AMRModelConcepts.hpp"
-#include "NoOpErrorEstimator.hpp"
+#include "error-estimators/NoOpErrorEstimator.hpp"
 
 #include <concepts>
 #include <cstddef>

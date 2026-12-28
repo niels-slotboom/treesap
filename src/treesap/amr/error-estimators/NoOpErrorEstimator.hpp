@@ -8,7 +8,7 @@
  */
 #pragma once
 
-#include "AMRModelConcepts.hpp"
+#include "amr/AMRModelConcepts.hpp"
 #include <AMReX.H>
 
 namespace treesap {
@@ -26,7 +26,7 @@ namespace treesap {
  *                 no cells; @c true tags every cell.
  */
 template <int ncomp_, bool tag_val = false> struct NoOpErrorEstimator {
-    static constexpr int ncomp = ncomp_; ///< Number of state components, forwarded to @c ErrorEstimatorConcept.
+    static constexpr int ncomp = ncomp_; ///< Number of state components.
     static constexpr int ngrow = 0;      ///< Number of ghost cells required. No stencil operations are performed.
 
     /**
