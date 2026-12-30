@@ -43,10 +43,10 @@ namespace treesap {
  *
  * @par State buffers
  * Each level \f$\ell\f$ has two state buffers:
- * - @c current: the latest committed state. Exposed read-only; it is never
+ * - `current`: the latest committed state. Exposed read-only; it is never
  *   modified by the integrator.
- * - @c next: the state currently being constructed. Exposed mutable through
- *   get_next(). It becomes @c current when committed.
+ * - `next`: the state currently being constructed. Exposed mutable through
+ *   get_next(). It becomes `current` when committed.
  *
  * The corresponding timestamps determine whether each buffer contains a
  * logically valid state. A buffer may be allocated without containing a
@@ -56,61 +56,59 @@ namespace treesap {
  * - "Source" / "reads": data that an operation consumes and leaves untouched.
  * - "Destination" / "modifies": data that an operation overwrites.
  * - \f$\ell-1\f$ is the next coarser level and \f$\ell+1\f$ the next finer one.
- * - @c current[l] and @c next[l] denote the state buffers of level \f$l\f$.
+ * - `current[l]` and `next[l]` denote the state buffers of level \f$l\f$.
  *
  * @par Data-flow summary
  *
  * | Operation                                  | Source (read)                                      | Destination (modified)                    |
  * |--------------------------------------------|----------------------------------------------------|-------------------------------------------|
- * | Integrator update of level \f$\ell\f$      | @c current[l] (and scratch as needed)              | @c next[l]                                |
+ * | Integrator update of level \f$\ell\f$      | `current[l]` (and scratch as needed)               | `next[l]`                               |
  * | make_scratch(l)                            | Grid layout of level l                             | New caller-owned MultiFabs                |
- * | FillPatch(mf, t, CoarseSource::Current)    | Valid cells of @p mf; @c current[l-1]              | Ghost cells of @p mf                      |
- * | FillPatch(mf, t, CoarseSource::Next)       | Valid cells of @p mf; @c next[l-1]                 | Ghost cells of @p mf                      |
- * | FillPatch(mf, t, CoarseSource::Both)       | Valid cells of @p mf; @c current[l-1] and          | Ghost cells of @p mf                      |
- * |                                            | @c next[l-1] (time-interpolated)                   |                                           |
+ * | FillPatch(mf, t, CoarseSource::Current)    | Valid cells of @p mf; `current[l-1]`             | Ghost cells of @p mf                      |
+ * | FillPatch(mf, t, CoarseSource::Next)       | Valid cells of @p mf; `next[l-1]`                | Ghost cells of @p mf                      |
+ * | FillPatch(mf, t, CoarseSource::Both)       | Valid cells of @p mf; `current[l-1]` and `next[l-1]` (time-interpolated)        | Ghost cells of @p mf                      |
  * | FillPatch on level 0                       | Valid cells of @p mf; physical boundary conditions | Ghost cells of @p mf                      |
- * | AverageDown(l)                             | @c next[l+1] (valid cells)                         | @c next[l] (cells covered by l+1)         |
- * | InterpFromCoarseLevel(mf)                  | @c current[l-1]                                    | All of @p mf (valid and ghost cells)      |
- * | commit_next_to_current(l)                  | @c next[l]                                         | @c current[l], @c next[l] (swapped)       |
- * |                                            |                                                    | Step counter of l (incremented)           |
- * | ErrorEst(l)                                | @c current[l] if valid, otherwise @c next[l]       | Tag array only                            |
- * | MakeNewLevelFromScratch(l)                 | PDE initial data; @c next[l-1] (ghost fill)        | @c next[l] (left uncommitted)             |
- * | MakeNewLevelFromCoarse(l)                  | @c current[l-1]                                    | @c next[l], then committed                |
- * | RemakeLevel(l)                             | Old @c current[l]; @c current[l-1]                 | @c next[l], then committed                |
- * | SyncAndRegridIfNecessary(l)                | @c current[l] and finer                            | Times, finer grids, step counters         |
+ * | AverageDown(l)                             | `next[l+1]` (valid cells)                         | `next[l]` (cells covered by l+1)         |
+ * | InterpFromCoarseLevel(mf)                  | `current[l-1]`                                   | All of @p mf (valid and ghost cells)      |
+ * | commit_next_to_current(l)                  | `next[l]`                                        | `current[l]`, `next[l]` (swapped) Step counter of l (incremented)     |
+ * | ErrorEst(l)                                | `current[l]` if valid, otherwise `next[l]`       | Tag array only                            |
+ * | MakeNewLevelFromScratch(l)                 | PDE initial data; `next[l-1]` (ghost fill)         | `next[l]` (left uncommitted)             |
+ * | MakeNewLevelFromCoarse(l)                  | `current[l-1]`                                   | `next[l]`, then committed                |
+ * | RemakeLevel(l)                             | Old `current[l]`; `current[l-1]`                  | `next[l]`, then committed                |
+ * | SyncAndRegridIfNecessary(l)                | `current[l]` and finer                             | Times, finer grids, step counters         |
  *
  * @par Intended update sequence for a level
- * 1. Obtain the mutable @c next buffer of level \f$\ell\f$ using get_next().
- * 2. Write the updated state into @c next[l], reading @c current[l]. The
- *    integrator must not write to @c current.
+ * 1. Obtain the mutable `next` buffer of level \f$\ell\f$ using get_next().
+ * 2. Write the updated state into `next[l]`, reading `current[l]`. The
+ *    integrator must not write to `current`.
  * 3. Set the timestamp of the new state using set_next_time().
  * 4. Advance the finer-level hierarchy as required. Each fine-level
- *    FillPatch() uses CoarseSource::Both: it reads @c current[l] and
- *    @c next[l] as temporal interpolation endpoints and modifies only the
+ *    FillPatch() uses CoarseSource::Both: it reads `current[l]` and
+ *    `next[l]` as temporal interpolation endpoints and modifies only the
  *    ghost cells of the fine-level buffer. AMReX performs the interpolation.
- * 5. Once the fine level has reached the timestamp of @c next[l], call
- *    AverageDown(l). This reads the fine-level @c next[l+1] and overwrites
- *    the covered cells of @c next[l]. The fine level must therefore still
- *    hold its synchronised state in @c next (it is not yet committed). Any
+ * 5. Once the fine level has reached the timestamp of `next[l]`, call
+ *    AverageDown(l). This reads the fine-level `next[l+1]` and overwrites
+ *    the covered cells of `next[l]`. The fine level must therefore still
+ *    hold its synchronised state in `next` (it is not yet committed). Any
  *    still finer levels must already have been synchronised, averaged down
  *    onto level \f$\ell+1\f$, and have had their ghost cells refreshed.
- * 6. FillPatch(@c next[l+1], t, CoarseSource::Next) to refresh the fine-level
- *    ghost cells from the averaged @c next[l]. Level \f$\ell\f$'s own ghost
+ * 6. FillPatch(`next[l+1]`, t, CoarseSource::Next) to refresh the fine-level
+ *    ghost cells from the averaged `next[l]`. Level \f$\ell\f$'s own ghost
  *    cells are refreshed in the same way once level \f$\ell-1\f$ has been
  *    averaged down (for level 0, FillPatch applies the physical boundary
  *    conditions).
  * 7. Commit with commit_next_to_current(). A level may only be committed
  *    after the FillPatch of its finer neighbour (step 6), because committing
- *    invalidates its @c next buffer, which that FillPatch reads.
+ *    invalidates its `next` buffer, which that FillPatch reads.
  *
- * Committing swaps the underlying state buffers. The previous @c current
- * buffer becomes the new @c next buffer, but its timestamp is invalidated and
- * its contents are stale. Consequently, the committed @c current state is only
+ * Committing swaps the underlying state buffers. The previous `current` 
+ * buffer becomes the new `next` buffer, but its timestamp is invalidated and
+ * its contents are stale. Consequently, the committed `current` state is only
  * exposed through a const reference.
  *
  * @par Subcycling
- * During subcycling, a coarse level must retain both its @c current and
- * @c next states until finer levels have caught up. Fine-level FillPatch
+ * During subcycling, a coarse level must retain both its `current` and
+ * `next` states until finer levels have caught up. Fine-level FillPatch
  * operations may require temporal interpolation between these two coarse
  * states. Conversely, once a fine level has caught up to its next coarser
  * level, it must average down onto the coarser level (step 5) before either
@@ -118,16 +116,16 @@ namespace treesap {
  *
  * @par Level creation, initialisation and regridding
  * - Initialisation (initialise()): every level is populated directly from the
- *   PDE model's initial data into its @c next buffer. All levels are committed
+ *   PDE model's initial data into its `next` buffer. All levels are committed
  *   afterwards by initialise(), after an optional fine-to-coarse average-down.
  * - Regridding: new levels are populated by spatial interpolation from
- *   @c current of the next coarser level. When a level is remade, existing
+ *   `current` of the next coarser level. When a level is remade, existing
  *   fine-level data is preserved where the old and new grids overlap, while
  *   newly covered regions are interpolated from the coarse level. Both
  *   operations commit their result immediately.
  * - Regridding from a base level assumes that it and all finer levels are at a
- *   synchronisation point, with valid @c current states at the same time and no
- *   uncommitted @c next states. Coarser levels may still hold @c next states.
+ *   synchronisation point, with valid `current` states at the same time and no
+ *   uncommitted `next` states. Coarser levels may still hold `next` states.
  *
  * @par Scratch buffers
  * Scratch MultiFabs provide temporary workspace. The manager does not store
@@ -149,15 +147,15 @@ namespace treesap {
  * @invariant The model objects referenced by this manager must outlive it.
  * @invariant A finite timestamp indicates that the corresponding state
  *            buffer is logically valid.
- * @invariant A successful commit leaves @c current valid and invalidates
- *            the timestamp of @c next.
- * @invariant The @c current state must not be modified by the integrator.
+ * @invariant A successful commit leaves `current` valid and invalidates
+ *            the timestamp of `next`. 
+ * @invariant The `current` state must not be modified by the integrator.
  *
  * @note This class does not provide thread-safety guarantees for concurrent
  *       operations on its state buffers.
  */
 template <typename PDEModelType, typename AMRModelType>
-    requires(PDEModelConcept<PDEModelType> && AMRModelConcept<AMRModelType>)
+    requires PDEModelConcept<PDEModelType> && AMRModelConcept<AMRModelType>
 class AMRStateManager : private amrex::AmrCore {
 
     static_assert(PDEModelType::ncomp == AMRModelType::ncomp);
@@ -203,13 +201,13 @@ class AMRStateManager : private amrex::AmrCore {
      * 
      * | Value       | Coarse source(s) read                                  | Required timing                                                   |
      * |-------------|--------------------------------------------------------|-------------------------------------------------------------------|
-     * | @c Current  | @c current[l-1] only                                   | Fill time equals @c times_current[l-1]                            |
-     * | @c Next     | @c next[l-1] only                                      | Fill time equals @c times_next[l-1]                               |
-     * | @c Both     | @c current[l-1] and @c next[l-1], time-interpolated    | @c times_current[l-1] <= fill time <= @c times_next[l-1]          |
-     *
+     * | `current`   | `current[l-1]` only                                    | Fill time equals `times_current[l-1]`                           |
+     * | `next`      | `next[l-1]` only                                       | Fill time equals `times_next[l-1]`                              |
+     * | @c Both     | `current[l-1]` and `next[l-1]`, time-interpolated     | `times_current[l-1] <=` fill time `<= times_next[l-1]`         |
+     * 
      * Typical use: @c Both for fine-level substeps during subcycling,
-     * @c Next at synchronisation points and during initialisation, and
-     * @c Current when regridding (when no @c next states exist).
+     * `next` at synchronisation points and during initialisation, and
+     * `current` when regridding (when no `next` states exist).
      *
      * The value is ignored on level 0, which has no coarser level.
      */
@@ -269,15 +267,15 @@ class AMRStateManager : private amrex::AmrCore {
      * Calls AmrCore::InitFromScratch(), which creates the initial level
      * hierarchy and calls MakeNewLevelFromScratch() for every level, coarsest
      * first. Each level's initial data is evaluated directly from the PDE
-     * model into its @c next buffer (no interpolation between levels), and its
+     * model into its `next` buffer (no interpolation between levels), and its
      * ghost cells are filled. No level is committed during that phase.
      *
      * Afterwards this method performs the following, finest to coarsest, for
      * \f$\ell\f$ from <tt>finestLevel()-1</tt> down to 0:
      * 1. If @p do_average_down is true: AverageDown(\f$\ell\f$), i.e. reads
-     *    @c next[l+1] and overwrites the covered cells of @c next[l].
-     * 2. FillPatch(@c next[l+1], @p time, CoarseSource::Next), i.e. reads
-     *    @c next[l] and modifies the ghost cells of @c next[l+1].
+     *    `next[l+1]` and overwrites the covered cells of `next[l]`. 
+     * 2. FillPatch(`next[l+1]`, @p time, CoarseSource::Next), i.e. reads
+     *    `next[l]` and modifies the ghost cells of `next[l+1]`. 
      * 3. commit_next_to_current(\f$\ell+1\f$).
      *
      * Finally level 0 has its ghost cells filled (physical boundary
@@ -289,10 +287,10 @@ class AMRStateManager : private amrex::AmrCore {
      * point, the initialised flag is reset before the exception is rethrown.
      *
      * @par Data flow
-     * Reads: PDE initial data, then @c next of all levels.
-     * Modifies: @c next of all levels (valid cells of coarse levels if
+     * Reads: PDE initial data, then `next` of all levels.
+     * Modifies: `next` of all levels (valid cells of coarse levels if
      * averaging down, ghost cells of all levels), then commits every level so
-     * that @c current is valid and @c next is invalid on all levels.
+     * that `current` is valid and `next` is invalid on all levels.
      *
      * @param time Initial simulation time assigned to the created states.
      * @param do_average_down If true, the fine-level initial data is averaged
@@ -301,8 +299,8 @@ class AMRStateManager : private amrex::AmrCore {
      *        keeps the values obtained by evaluating the initial data
      *        function on its own grid.
      *
-     * @post Every active level has a valid @c current state at @p time and an
-     *       invalid @c next state.
+     * @post Every active level has a valid `current` state at @p time and an
+     *       invalid `next` state.
      * @post All regrid step counters are zero.
      *
      * @throws std::runtime_error if the manager has already been successfully
@@ -340,17 +338,17 @@ class AMRStateManager : private amrex::AmrCore {
     }
 
     /**
-     * @brief Assigns the timestamp of the @c next state at a given level.
+     * @brief Assigns the timestamp of the `next` state at a given level.
      *
      * This method does not modify the state data. It only records the time
-     * associated with @c next[l], which is subsequently used by FillPatch(),
+     * associated with `next[l]`, which is subsequently used by FillPatch(),
      * AverageDown() and commit_next_to_current().
      *
      * @par Data flow
-     * Reads: nothing. Modifies: @c times_next[l] only.
+     * Reads: nothing. Modifies: `times_next[l]` only.
      *
-     * @param lev AMR level whose @c next timestamp is to be updated.
-     * @param time Time associated with the @c next state.
+     * @param lev AMR level whose `next` timestamp is to be updated.
+     * @param time Time associated with the `next` state.
      *
      * @pre The manager has been initialised.
      * @pre @p lev is an active level in the AMR hierarchy.
@@ -358,7 +356,7 @@ class AMRStateManager : private amrex::AmrCore {
      * @note The timestamp is not checked for finiteness here. A non-finite
      *       timestamp will cause commit_next_to_current() to fail.
      * @note The caller is responsible for ensuring that the data in the
-     *       @c next buffer actually represents the supplied time.
+     *       `next` buffer actually represents the supplied time.
      *
      * @throws std::runtime_error if the manager has not been initialised.
      * @throws std::invalid_argument if @p lev is not an active level.
@@ -370,45 +368,45 @@ class AMRStateManager : private amrex::AmrCore {
     }
 
     /**
-     * @brief Commits the @c next state at a level, replacing its @c current state.
+     * @brief Commits the `next` state at a level, replacing its `current` state.
      *
      * Swaps the state buffers at the requested level and assigns the
-     * @c next timestamp to @c current. The timestamp of the new @c next
+     * `next` timestamp to `current`. The timestamp of the new `next` 
      * buffer is then invalidated.
      *
-     * The old @c current buffer is retained as the new @c next buffer,
+     * The old `current` buffer is retained as the new `next` buffer,
      * allowing its allocation to be reused for a subsequent update. Its
      * contents are stale and must be fully overwritten before use.
      *
      * @par Data flow
-     * Reads: @c next[l] and its timestamp.
+     * Reads: `next[l]` and its timestamp.
      * Modifies: both buffers of level @p lev (swapped), both timestamps and the
      * level's regrid step counter. No data is copied.
      *
-     * @param lev AMR level whose @c next state is to be committed.
+     * @param lev AMR level whose `next` state is to be committed.
      *
      * @pre The manager has been initialised.
      * @pre @p lev is an active level in the AMR hierarchy.
-     * @pre The @c next state has been completely constructed.
-     * @pre The @c next state has had its boundary data filled, where required.
-     * @pre Any operation that reads @c next[l] as a coarse source (the
+     * @pre The `next` state has been completely constructed.
+     * @pre The `next` state has had its boundary data filled, where required.
+     * @pre Any operation that reads `next[l]` as a coarse source (the
      *      FillPatch of level \f$\ell+1\f$ with CoarseSource::Next or
      *      CoarseSource::Both) has already been performed.
      * @pre set_next_time() has been called with a finite timestamp for this
      *      level since the previous commit or initialisation of the level.
      *
-     * @post @c current contains the state previously stored in @c next.
-     * @post @c current has the timestamp previously stored in @c next.
-     * @post @c next has the state previously stored in @c current, but its
+     * @post `current` contains the state previously stored in `next`. 
+     * @post `current` has the timestamp previously stored in `next`. 
+     * @post `next` has the state previously stored in `current`, but its
      *       timestamp is invalid.
      * @post The level's regrid step counter has been incremented.
      *
      * @note Any mutable reference previously obtained from get_next() must
      *       no longer be used after this call. The underlying MultiFab has
-     *       become the @c current state, which must not be modified.
+     *       become the `current` state, which must not be modified.
      *
      * @throws std::runtime_error if the manager has not been initialised or
-     *         if the @c next timestamp is invalid.
+     *         if the `next` timestamp is invalid.
      * @throws std::invalid_argument if @p lev is not an active level.
      */
     void commit_next_to_current(int lev) {
@@ -439,10 +437,10 @@ class AMRStateManager : private amrex::AmrCore {
      *
      * @par Data flow
      * Reads: the valid cells of @p mf; for \f$\ell>0\f$, the coarse state(s)
-     * selected by @p coarse_source (@c current[l-1], @c next[l-1], or both
+     * selected by @p coarse_source (`current[l-1]`, `next[l-1]`, or both
      * time-interpolated to @p time).
      * Modifies: the ghost cells of @p mf only. Neither coarse buffer nor any
-     * timestamp is modified. @p mf may be a @c next buffer, a scratch
+     * timestamp is modified. @p mf may be a `next` buffer, a scratch
      * MultiFab obtained from make_scratch(), or any other MultiFab with the
      * layout of level \f$\ell\f$.
      *
@@ -458,12 +456,12 @@ class AMRStateManager : private amrex::AmrCore {
      * @pre The valid-region data in @p mf represents the state at @p time.
      *
      * For a level greater than zero:
-     * @pre CoarseSource::Current: @c times_current[l-1] is valid and consistent
+     * @pre CoarseSource::Current: `times_current[l-1]` is valid and consistent
      *      with @p time.
-     * @pre CoarseSource::Next: @c times_next[l-1] is valid and consistent with
+     * @pre CoarseSource::Next: `times_next[l-1]` is valid and consistent with
      *      @p time.
      * @pre CoarseSource::Both: both coarse timestamps are valid,
-     *      @c times_current[l-1] <= @c times_next[l-1], and @p time lies
+     *      `times_current[l-1] <= times_next[l-1]`, and @p time lies
      *      between them.
      *
      * @post The ghost cells of @p mf have been filled using the configured
@@ -529,22 +527,22 @@ class AMRStateManager : private amrex::AmrCore {
     }
 
     /**
-     * @brief Interpolates the coarse @c current state onto a fine-level MultiFab.
+     * @brief Interpolates the coarse `current` state onto a fine-level MultiFab.
      *
      * Uses AMReX InterpFromCoarseLevel() to spatially interpolate the
-     * @c current state at level \f$\ell-1\f$ onto the grid at level
-     * \f$\ell\f$. This is intended for regridding, when only @c current
+     * `current` state at level \f$\ell-1\f$ onto the grid at level
+     * \f$\ell\f$. This is intended for regridding, when only `current` 
      * states exist. (At synchronisation points and during initialisation, the
      * fine level is filled by FillPatch() instead.)
      *
-     * The interpolation time is taken directly from the coarse @c current
+     * The interpolation time is taken directly from the coarse `current` 
      * state timestamp. The destination MultiFab is not assigned a timestamp
      * by this method.
      *
      * @par Data flow
-     * Reads: @c current[l-1] (valid cells) and its timestamp.
+     * Reads: `current[l-1]` (valid cells) and its timestamp.
      * Modifies: @p mf only (every cell it covers, overwriting existing
-     * contents). @c current[l-1] and all timestamps are unchanged.
+     * contents). `current[l-1]` and all timestamps are unchanged.
      *
      * @param mf Fine-level MultiFab to overwrite through coarse-level
      *        interpolation. Its BoxArray and DistributionMapping must
@@ -552,7 +550,7 @@ class AMRStateManager : private amrex::AmrCore {
      *
      * @pre The manager has been initialised.
      * @pre @p mf belongs to an active level with a coarser level.
-     * @pre The coarse @c current state is valid.
+     * @pre The coarse `current` state is valid.
      *
      * @post @p mf contains the spatially interpolated coarse-level data.
      *
@@ -562,7 +560,7 @@ class AMRStateManager : private amrex::AmrCore {
      * @note The timestamp of @p mf is not modified.
      *
      * @throws std::runtime_error if the manager is not initialised or the
-     *         coarse @c current state is invalid.
+     *         coarse `current` state is invalid.
      * @throws std::invalid_argument if @p mf does not belong to an active
      *         fine level, or if it belongs to level zero.
      */
@@ -589,20 +587,20 @@ class AMRStateManager : private amrex::AmrCore {
     }
 
     /**
-     * @brief Averages the fine @c next state down onto the coarse @c next state.
+     * @brief Averages the fine `next` state down onto the coarse `next` state.
      *
-     * Uses AMReX average_down() to spatially average the fine-level @c next
+     * Uses AMReX average_down() to spatially average the fine-level `next` 
      * state at level \f$\ell+1\f$ onto the covered cells of the coarse-level
-     * @c next state at level \f$\ell\f$. This is the synchronisation step of
+     * `next` state at level \f$\ell\f$. This is the synchronisation step of
      * the update sequence: it happens before either level is committed.
      *
-     * The averaging is performed only if both @c next timestamps are valid and
+     * The averaging is performed only if both `next` timestamps are valid and
      * consistent. Neither timestamp is modified by this method.
      *
      * @par Data flow
-     * Reads: @c next[l+1] (valid cells).
-     * Modifies: @c next[l], only the cells covered by level \f$\ell+1\f$.
-     * Uncovered cells, all @c current buffers and all timestamps are
+     * Reads: `next[l+1]` (valid cells).
+     * Modifies: `next[l]`, only the cells covered by level \f$\ell+1\f$.
+     * Uncovered cells, all `current` buffers and all timestamps are
      * unchanged.
      *
      * @param coarse_lev Coarse level onto which the fine-level data is
@@ -611,16 +609,16 @@ class AMRStateManager : private amrex::AmrCore {
      *
      * @pre The manager has been initialised.
      * @pre @p coarse_lev is an active level with a finer level.
-     * @pre The fine @c next state at @p coarse_lev + 1 is valid, complete and
+     * @pre The fine `next` state at @p coarse_lev + 1 is valid, complete and
      *      itself already averaged down from any still finer level.
-     * @pre The coarse @c next state is valid.
-     * @pre The two @c next timestamps are consistent.
+     * @pre The coarse `next` state is valid.
+     * @pre The two `next` timestamps are consistent.
      *
-     * @post The coarse @c next state contains the averaged fine-level data
+     * @post The coarse `next` state contains the averaged fine-level data
      *       in cells covered by the fine grid.
      *
      * @note This method does not refill ghost cells. Afterwards, call
-     *       FillPatch() on the fine @c next buffer with CoarseSource::Next
+     *       FillPatch() on the fine `next` buffer with CoarseSource::Next
      *       (and, for the coarse level itself, once its own coarser level has
      *       been averaged down).
      *
@@ -659,9 +657,9 @@ class AMRStateManager : private amrex::AmrCore {
      * least 1), since the reset leaves no finer level due.
      *
      * @par Data flow
-     * Reads: @c current of the base level and finer, for error estimation and
+     * Reads: `current` of the base level and finer, for error estimation and
      * for filling new grids.
-     * Modifies: the @c current timestamps of synchronised levels, the grids and
+     * Modifies: the `current` timestamps of synchronised levels, the grids and
      * buffers of levels finer than the base (if regridding), and the step
      * counters.
      *
@@ -696,7 +694,7 @@ class AMRStateManager : private amrex::AmrCore {
 
   public: // getters
     /**
-     * @brief Returns a mutable reference to the @c next state at a level.
+     * @brief Returns a mutable reference to the `next` state at a level.
      *
      * The returned MultiFab is the buffer into which the integrator should
      * write a new state (the destination of an update step), and the buffer
@@ -704,8 +702,8 @@ class AMRStateManager : private amrex::AmrCore {
      * synchronisation points. The corresponding source for an update step is
      * get_current().
      *
-     * @param lev AMR level whose @c next state is requested.
-     * @return Mutable reference to the @c next MultiFab.
+     * @param lev AMR level whose `next` state is requested.
+     * @return Mutable reference to the `next` MultiFab.
      *
      * @pre The manager has been initialised.
      * @pre @p lev is an active level in the AMR hierarchy.
@@ -714,11 +712,11 @@ class AMRStateManager : private amrex::AmrCore {
      *       validity of the state. The caller must ensure that the buffer is
      *       appropriately initialised before reading from it.
      * @note After commit_next_to_current() the buffer is the stale old
-     *       @c current of the level; the returned reference must be
+     *       `current` of the level; the returned reference must be
      *       re-obtained and the contents fully overwritten before use.
      * @note The caller must not modify the buffer after it has been
      *       committed using commit_next_to_current(). The underlying buffer
-     *       then represents the immutable @c current state.
+     *       then represents the immutable `current` state.
      *
      * @throws std::runtime_error if the manager has not been initialised.
      * @throws std::invalid_argument if @p lev is not an active level.
@@ -730,23 +728,23 @@ class AMRStateManager : private amrex::AmrCore {
     }
 
     /**
-     * @brief Returns a const reference to the @c next state at a level.
+     * @brief Returns a const reference to the `next` state at a level.
      *
      * Read-only access, e.g. for inspection or for use as a source in
      * operations that must not alter the buffer.
      *
-     * @param lev AMR level whose @c next state is requested.
-     * @return Const reference to the @c next MultiFab.
+     * @param lev AMR level whose `next` state is requested.
+     * @return Const reference to the `next` MultiFab.
      *
      * @pre The manager has been initialised.
-     * @pre @p lev is an active level in the AMR hierarchy.
+     * @pre @c lev is an active level in the AMR hierarchy.
      *
      * @note The returned reference does not imply that the state is valid.
      *       Check the state-update sequence and timestamp management when
      *       using this buffer.
      *
      * @throws std::runtime_error if the manager has not been initialised.
-     * @throws std::invalid_argument if @p lev is not an active level.
+     * @throws std::invalid_argument if @c lev is not an active level.
      */
     const amrex::MultiFab& get_next(int lev) const {
         throw_if_not_initialised();
@@ -755,27 +753,27 @@ class AMRStateManager : private amrex::AmrCore {
     }
 
     /**
-     * @brief Returns the timestamp of the @c next state at a level.
+     * @brief Returns the timestamp of the `next` state at a level.
      *
      * @param lev AMR level (not range-checked).
-     * @return The timestamp, or a non-finite value if @c next holds no valid
+     * @return The timestamp, or a non-finite value if `next` holds no valid
      *         state (before set_next_time(), or after a commit).
      */
     amrex::Real get_next_time(int lev) const { return times_next[lev]; }
 
     /**
-     * @brief Returns a const reference to the committed @c current state.
+     * @brief Returns a const reference to the committed `current` state.
      *
-     * The @c current state is the source for integrator update steps and is
+     * The `current` state is the source for integrator update steps and is
      * exposed as const to prevent the integrator from modifying a committed
      * state directly. The destination of such a step is get_next().
      *
-     * @param lev AMR level whose @c current state is requested.
-     * @return Const reference to the @c current MultiFab.
+     * @param lev AMR level whose `current` state is requested.
+     * @return Const reference to the `current` MultiFab.
      *
      * @pre The manager has been initialised.
      * @pre @p lev is an active level in the AMR hierarchy.
-     * @pre The @c current state at @p lev has been successfully initialised
+     * @pre The `current` state at @p lev has been successfully initialised
      *      or committed.
      *
      * @note This method does not explicitly check the validity of the
@@ -792,10 +790,10 @@ class AMRStateManager : private amrex::AmrCore {
     }
 
     /**
-     * @brief Returns the timestamp of the @c current state at a level.
+     * @brief Returns the timestamp of the `current` state at a level.
      *
      * @param lev AMR level (not range-checked).
-     * @return The timestamp, or a non-finite value if @c current holds no
+     * @return The timestamp, or a non-finite value if `current` holds no
      *         valid state (only while the level is being created or remade).
      */
     amrex::Real get_current_time(int lev) const { return times_current[lev]; }
@@ -855,10 +853,10 @@ class AMRStateManager : private amrex::AmrCore {
      * level @p lev.
      *
      * The state that is read depends on when AMReX calls this method:
-     * - during initialisation (no state is committed yet), the @c next state
+     * - during initialisation (no state is committed yet), the `next` state
      *   of the level is used, which holds the freshly evaluated and
      *   ghost-filled initial data;
-     * - during regridding (@c current is valid), the committed @c current
+     * - during regridding (`current` is valid), the committed `current` 
      *   state is used.
      *
      * All tags are initially set to amrex::TagBox::CLEAR. The error estimator
@@ -876,7 +874,7 @@ class AMRStateManager : private amrex::AmrCore {
      * component-specific evaluations are dispatched at compile time.
      *
      * @par Data flow
-     * Reads: @c current[l] if its timestamp is valid, otherwise @c next[l].
+     * Reads: `current[l]` if its timestamp is valid, otherwise `next[l]`. 
      * Modifies: @p tags only. No state buffer or timestamp is modified.
      *
      * @param lev Level at which refinement error is to be estimated.
@@ -891,9 +889,9 @@ class AMRStateManager : private amrex::AmrCore {
      *      represents the supplied simulation time.
      *
      * @post Cells satisfying the refinement criterion are tagged with
-     *       amrex::TagBox::SET.
+     *       `amrex::TagBox::SET`.
      * @post All other cells in the valid tile regions remain tagged with
-     *       amrex::TagBox::CLEAR.
+     *       `amrex::TagBox::CLEAR`.
      *
      * @note The estimator is evaluated independently for each state
      *       component. A cell is tagged if any component requests refinement.
@@ -940,13 +938,13 @@ class AMRStateManager : private amrex::AmrCore {
      * iterates on the initial grids; a later call discards the result of the
      * earlier one.
      *
-     * Defines the @c current and @c next MultiFabs for the supplied level and
-     * grid layout (see define_all()). The @c next state is populated by
+     * Defines the `current` and `next` MultiFabs for the supplied level and
+     * grid layout (see define_all()). The `next` state is populated by
      * evaluating the PDE model's initial data function at the cell centres of
      * the valid region of this level. It is not interpolated from the coarser
-     * level. The ghost cells of @c next are then filled (physical boundary
+     * level. The ghost cells of `next` are then filled (physical boundary
      * conditions on level 0; physical boundary conditions and coarse
-     * interpolation of @c next[l-1] on finer levels).
+     * interpolation of `next[l-1]` on finer levels).
      *
      * The state is deliberately NOT committed here: initialise() performs the
      * optional average-down and the final ghost refresh first, and commits
@@ -954,9 +952,9 @@ class AMRStateManager : private amrex::AmrCore {
      *
      * @par Data flow
      * Reads: the PDE model's initial data function; for \f$\ell>0\f$,
-     * @c next[l-1] (via FillPatch with CoarseSource::Next).
-     * Modifies: @c next[l] (valid and ghost cells) and @c times_next[l].
-     * @c current[l] is allocated but left unpopulated and invalid.
+     * `next[l-1]` (via FillPatch with CoarseSource::Next).
+     * Modifies: `next[l]` (valid and ghost cells) and `times_next[l]`. 
+     * `current[l]` is allocated but left unpopulated and invalid.
      *
      * @param lev Level being created.
      * @param time Simulation time assigned to the new level.
@@ -967,14 +965,14 @@ class AMRStateManager : private amrex::AmrCore {
      * @pre The manager has been marked as initialised.
      * @pre @p lev is within the maximum level supported by the hierarchy.
      * @pre For @p lev greater than zero, level @p lev - 1 has already been
-     *      created by this callback at the same @p time (so that its @c next
-     *      is populated and its @c next timestamp equals @p time).
+     *      created by this callback at the same @p time (so that its `next` 
+     *      is populated and its `next` timestamp equals @p time).
      *
      * @post Both state MultiFabs at @p lev have been defined using @p ba and
      *       @p dm.
-     * @post @c next[l] is populated and ghost-filled, and its timestamp is
+     * @post `next[l]` is populated and ghost-filled, and its timestamp is
      *       @p time.
-     * @post @c current[l] is invalid.
+     * @post `current[l]` is invalid.
      */
     void MakeNewLevelFromScratch(int lev, amrex::Real time, const amrex::BoxArray& ba,
                                  const amrex::DistributionMapping& dm) override {
@@ -1012,16 +1010,16 @@ class AMRStateManager : private amrex::AmrCore {
      * @brief Creates a new fine level by interpolating from its coarser level (regridding only).
      *
      * AMReX calls this during regridding when a level appears that did not
-     * exist before. Defines the @c current and @c next MultiFabs for the
-     * supplied level, interpolates the coarse @c current state onto the new
+     * exist before. Defines the `current` and `next` MultiFabs for the
+     * supplied level, interpolates the coarse `current` state onto the new
      * fine grid, fills the fine-level ghost cells and commits the result to
-     * @c current.
+     * `current`. 
      *
      * @par Data flow
-     * Reads: @c current[l-1] (valid cells, used both for the interpolation
+     * Reads: `current[l-1]` (valid cells, used both for the interpolation
      * and for the ghost-cell fill via CoarseSource::Current).
-     * Modifies: @c next[l] (overwritten entirely, then ghost-filled), then
-     * commits it so it becomes @c current[l]. No buffer of any other level is
+     * Modifies: `next[l]` (overwritten entirely, then ghost-filled), then
+     * commits it so it becomes `current[l]`. No buffer of any other level is
      * modified.
      *
      * @param lev Fine level being created.
@@ -1032,14 +1030,14 @@ class AMRStateManager : private amrex::AmrCore {
      *
      * @pre The manager has been marked as initialised.
      * @pre @p lev is greater than zero and within the maximum supported level.
-     * @pre The coarse @c current state at @p lev - 1 is valid.
+     * @pre The coarse `current` state at @p lev - 1 is valid.
      * @pre @p time is consistent with the timestamp of the coarse
-     *      @c current state.
+     *      `current` state.
      *
-     * @post The new fine-level @c current state has been populated by spatial
-     *       interpolation from the coarse @c current state and committed at
+     * @post The new fine-level `current` state has been populated by spatial
+     *       interpolation from the coarse `current` state and committed at
      *       @p time.
-     * @post The fine-level @c next timestamp is invalid.
+     * @post The fine-level `next` timestamp is invalid.
      *
      * @note This callback assumes that the coarser level is at the same
      *       simulation time as the level being created.
@@ -1066,24 +1064,24 @@ class AMRStateManager : private amrex::AmrCore {
      * change. Replaces the MultiFabs at the supplied level with newly defined
      * ones corresponding to @p ba and @p dm.
      *
-     * The old fine-level @c current state is temporarily retained. For levels
-     * greater than zero, the new @c next state is first populated by
-     * interpolation from the coarse @c current state. The old fine-level
+     * The old fine-level `current` state is temporarily retained. For levels
+     * greater than zero, the new `next` state is first populated by
+     * interpolation from the coarse `current` state. The old fine-level
      * data is then copied onto the new grid wherever the old and new layouts
      * overlap, overwriting the interpolated values there. This preserves
      * existing fine-level data while initialising newly covered regions from
      * the coarse level.
      *
-     * Ghost cells are filled and the resulting @c next state is committed to
-     * @c current.
+     * Ghost cells are filled and the resulting `next` state is committed to
+     * `current`. 
      *
      * @par Data flow
-     * Reads: the old @c current[l] (until it is released at the end of this
-     * call) and, for \f$\ell>0\f$, @c current[l-1] (for the interpolation and
+     * Reads: the old `current[l]` (until it is released at the end of this
+     * call) and, for \f$\ell>0\f$, `current[l-1]` (for the interpolation and
      * for the ghost-cell fill via CoarseSource::Current).
-     * Modifies: the new @c next[l] (interpolated, then overwritten with the
+     * Modifies: the new `next[l]` (interpolated, then overwritten with the
      * old data where grids overlap, then ghost-filled), which is committed to
-     * become the new @c current[l]. No other level is modified.
+     * become the new `current[l]`. No other level is modified.
      *
      * @param lev Level being remade.
      * @param time Synchronisation time at which the level is being remade.
@@ -1093,26 +1091,26 @@ class AMRStateManager : private amrex::AmrCore {
      *
      * @pre The manager has been initialised.
      * @pre @p lev is an active level in the hierarchy.
-     * @pre The @c next timestamp at @p lev is invalid; there must be no
-     *      uncommitted @c next state.
-     * @pre The @c current state at @p lev is valid.
-     * @pre @p time is consistent with the @c current timestamp at @p lev.
+     * @pre The `next` timestamp at @p lev is invalid; there must be no
+     *      uncommitted `next` state.
+     * @pre The `current` state at @p lev is valid.
+     * @pre @p time is consistent with the `current` timestamp at @p lev.
      * @pre If @p lev is greater than zero, @p time is also consistent with
-     *      the coarse @c current timestamp.
+     *      the coarse `current` timestamp.
      *
      * @post The state at @p lev has been redefined using @p ba and @p dm.
      * @post Existing fine-level data is retained wherever the old and new
      *       grids overlap.
      * @post Newly covered fine-level regions are initialised by interpolation
-     *       from the coarse @c current state, if one exists.
-     * @post The resulting @c current state is valid at @p time and the
-     *       @c next timestamp is invalid.
+     *       from the coarse `current` state, if one exists.
+     * @post The resulting `current` state is valid at @p time and the
+     *       `next` timestamp is invalid.
      *
      * @note This implementation assumes that regridding takes place at a
      *       synchronisation point, with the relevant coarse and fine
-     *       @c current states at the same time.
+     *       `current` states at the same time.
      *
-     * @throws std::runtime_error if the @c next or @c current state is
+     * @throws std::runtime_error if the `next` or `current` state is
      *         invalid, or if the supplied time is inconsistent with the
      *         relevant state timestamps.
      */
@@ -1155,7 +1153,7 @@ class AMRStateManager : private amrex::AmrCore {
      * @brief Clears both state MultiFabs at a level.
      *
      * AMReX calls this when a level is removed by regridding. Releases the
-     * allocations associated with the @c current and @c next MultiFabs at the
+     * allocations associated with the `current` and `next` MultiFabs at the
      * requested level. Both state timestamps are reset to invalid_time.
      *
      * @par Data flow
@@ -1164,7 +1162,7 @@ class AMRStateManager : private amrex::AmrCore {
      *
      * @param lev Level whose data is to be cleared.
      *
-     * @post The @c current and @c next MultiFabs at @p lev are cleared.
+     * @post The `current` and `next` MultiFabs at @p lev are cleared.
      * @post Both state timestamps at @p lev are invalid.
      *
      * @note This method is an AmrCore callback; clear_all() checks that
@@ -1180,10 +1178,10 @@ class AMRStateManager : private amrex::AmrCore {
      * boxArray(), DistributionMap() and finestLevel() are valid for the level
      * while AMReX is still inside the level-creation callback, which is what
      * allows find_level() to work there), then discards any previous buffers
-     * of the level and defines fresh @c current and @c next MultiFabs using
+     * of the level and defines fresh `current` and `next` MultiFabs using
      * the supplied grid layout and distribution.
      *
-     * The @c current timestamp is invalidated, while the @c next timestamp
+     * The `current` timestamp is invalidated, while the `next` timestamp
      * is set to @p time. The newly defined state buffers are not populated
      * by this method.
      *
@@ -1195,13 +1193,13 @@ class AMRStateManager : private amrex::AmrCore {
      * references to the old buffers are invalidated.
      *
      * @param lev Level whose MultiFabs are to be defined.
-     * @param time Timestamp assigned to the newly defined @c next state.
+     * @param time Timestamp assigned to the newly defined `next` state.
      * @param ba BoxArray defining the grid layout.
      * @param dm DistributionMapping defining the parallel distribution.
      *
      * @post Both state MultiFabs at @p lev are defined using @p ba and @p dm.
-     * @post The @c current timestamp is invalid.
-     * @post The @c next timestamp equals @p time.
+     * @post The `current` timestamp is invalid.
+     * @post The `next` timestamp equals @p time.
      *
      * @note This is an internal helper. The caller is responsible for
      *       populating the newly defined state buffers as appropriate.
@@ -1227,7 +1225,7 @@ class AMRStateManager : private amrex::AmrCore {
     /**
      * @brief Clears both state MultiFabs at a level.
      *
-     * Replaces the @c current and @c next MultiFabs at the requested level
+     * Replaces the `current` and `next` MultiFabs at the requested level
      * with empty ones, and invalidates both state timestamps.
      *
      * @par Data flow
@@ -1283,13 +1281,13 @@ class AMRStateManager : private amrex::AmrCore {
      *        interpolation interval (used by CoarseSource::Both).
      *
      * The interpolation interval is defined by the timestamps of the two
-     * coarse-level source buffers, @c current[l-1] and @c next[l-1]:
+     * coarse-level source buffers, `current[l-1]` and `next[l-1]` :
      * \f[
      *     t_{\mathrm{current}} \leq t \leq t_{\mathrm{next}}.
      * \f]
      *
      * Both coarse states and the requested time must have finite timestamps.
-     * The coarse @c current timestamp must not exceed the coarse @c next
+     * The coarse `current` timestamp must not exceed the coarse `next` 
      * timestamp.
      *
      * @param lev Fine level whose coarse level is used for interpolation.
@@ -1377,7 +1375,7 @@ class AMRStateManager : private amrex::AmrCore {
      * @note This method identifies a level by grid layout, not by object
      *       identity. A different MultiFab with the same BoxArray and
      *       DistributionMapping can therefore be associated with that level.
-     *       In particular, @c current, @c next and scratch MultiFabs of a
+     *       In particular, `current`, `next` and scratch MultiFabs of a
      *       level all resolve to that level.
      * @note Component count, ghost-cell count and geometry are not explicitly
      *       checked here.
@@ -1396,13 +1394,13 @@ class AMRStateManager : private amrex::AmrCore {
     }
 
     /**
-     * @brief Snaps the @c current timestamps of all finer levels to that of a
+     * @brief Snaps the `current` timestamps of all finer levels to that of a
      *        given level.
      *
      * Subcycled levels reach a synchronisation point by accumulating several
      * smaller time steps, so their timestamps may differ from the coarse one
      * by floating-point round-off. This method removes that drift by assigning
-     * @c times_current[coarsest_synced_lev] to every finer level, which keeps
+     * `times_current[coarsest_synced_lev]` to every finer level, which keeps
      * it from building up over many steps.
      *
      * This is not a temporal interpolation or a means of synchronising levels
@@ -1410,12 +1408,12 @@ class AMRStateManager : private amrex::AmrCore {
      * be consistent with the reference time (see are_times_consistent()).
      *
      * @par Data flow
-     * Reads: @c times_current[l] for @c l >= @p coarsest_synced_lev.
-     * Modifies: @c times_current[l] for @c l > @p coarsest_synced_lev only.
-     * No state data, @c next timestamps or coarser levels are modified.
+     * Reads: `times_current[l]` for @c l >= @p coarsest_synced_lev.
+     * Modifies: `times_current[l]` for @c l > @p coarsest_synced_lev only.
+     * No state data, `next` timestamps or coarser levels are modified.
      *
      * @param coarsest_synced_lev Coarsest level taking part in the
-     *        synchronisation. Its @c current timestamp is the reference.
+     *        synchronisation. Its `current` timestamp is the reference.
      *
      * @pre The manager has been initialised.
      * @pre @p coarsest_synced_lev is an active level in the AMR hierarchy.
@@ -1423,7 +1421,7 @@ class AMRStateManager : private amrex::AmrCore {
      *      reached the same simulation time.
      *
      * @post All levels from @p coarsest_synced_lev to finestLevel() have
-     *       identical @c current timestamps.
+     *       identical `current` timestamps.
      *
      * @note If an exception is thrown for a finer level, levels between
      *       @p coarsest_synced_lev and that level have already been updated.
@@ -1523,7 +1521,7 @@ class AMRStateManager : private amrex::AmrCore {
     /**
      * @brief Timestamps associated with the committed state buffers.
      *
-     * An invalid timestamp indicates that the corresponding @c current
+     * An invalid timestamp indicates that the corresponding `current` 
      * buffer has not yet been populated with a valid state (only the case
      * while a level is being created or remade).
      */
@@ -1534,14 +1532,14 @@ class AMRStateManager : private amrex::AmrCore {
      *
      * Destination of integrator updates, AverageDown() and the ghost-cell
      * fills of the synchronisation step. Once committed, its underlying
-     * MultiFab becomes the @c current buffer.
+     * MultiFab becomes the `current` buffer.
      */
     LevelVector state_next;
 
     /**
-     * @brief Timestamps associated with the @c next state buffers.
+     * @brief Timestamps associated with the `next` state buffers.
      *
-     * A finite timestamp indicates that the corresponding @c next buffer
+     * A finite timestamp indicates that the corresponding `next` buffer
      * has been assigned a simulation time. The timestamp is invalidated
      * after a successful commit.
      */
