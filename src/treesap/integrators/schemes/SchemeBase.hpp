@@ -11,12 +11,6 @@
 namespace treesap {
 
 namespace scheme {
-/**
- * @brief Callback that fills the ghost cells of a MultiFab at a given time.
- *
- * The arguments are the MultiFab to fill and the time its data represents.
- */
-using FillPatchFn = std::function<void(amrex::MultiFab&, amrex::Real)>;
 
 /**
  * @brief Base class for time integration schemes acting on a single level.
@@ -34,6 +28,13 @@ template <int scratch_count_, PDEModelConcept PDEModelType> class SchemeBase {
   public:
     /** @brief Number of scratch MultiFabs passed to computeNextState(). */
     static constexpr int scratch_count = scratch_count_;
+
+    /**
+     * @brief Callback that fills the ghost cells of a MultiFab at a given time.
+     *
+     * The arguments are the MultiFab to fill and the time its data represents.
+     */
+    using FillPatchFn = std::function<void(amrex::MultiFab&, amrex::Real)>;
 
     /**
      * @brief Constructs the scheme.
@@ -83,9 +84,10 @@ template <int scratch_count_, PDEModelConcept PDEModelType> class SchemeBase {
  * a FillPatchFn. The last requirement also rejects abstract classes.
  */
 template <typename S, typename PDEModelType>
-concept IntegrationSchemeFor = requires { typename std::integral_constant<int, S::scratch_count>; } &&
-                               std::derived_from<S, SchemeBase<S::scratch_count, PDEModelType>> &&
-                               std::constructible_from<S, const PDEModelType&, FillPatchFn>;
+concept IntegrationSchemeFor =
+    requires { typename std::integral_constant<int, S::scratch_count>; } &&
+    std::derived_from<S, SchemeBase<S::scratch_count, PDEModelType>> &&
+    std::constructible_from<S, const PDEModelType&, typename SchemeBase<S::scratch_count, PDEModelType>::FillPatchFn>;
 
 } // namespace scheme
 } // namespace treesap
