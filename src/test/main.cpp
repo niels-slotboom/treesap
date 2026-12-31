@@ -7,20 +7,20 @@
 #include <AMReX_Print.H>
 
 // TreESaP includes
+
 #include "integrators/HookManager.hpp"
 #include "integrators/SingleLevelEulerIntegrator.hpp"
 #include "integrators/SingleLevelRK4Integrator.hpp"
-#include "pde-model/ABLPDEModel.hpp"
 #include "pde-model/PDEModel.hpp"
 #include "pde-model/boundary-conditions/DirichletBC.hpp"
 #include "pde-model/initial-conditions/ConstInit.hpp"
 #include "pde-model/initial-conditions/FunctionInit.hpp"
-#include "pde-model/rhs-decorators/ABLDecorator.hpp"
 #include "pde-model/rhs-decorators/NoOpRHS.hpp"
-#include "tensor/named_tensors.hpp"
-#include "tensor/tensor_operations.hpp"
 #include "util/IndexArray.hpp"
 #include "util/ScopedTimer.hpp"
+
+// Test file includes
+#include "testMultiLevelIntegratorInit.hpp"
 
 // our files
 #include "WaveEqnRHS.hpp"
@@ -139,6 +139,7 @@ void testHooks() {
     for (size_t i = 0; i < 200; ++i) {
         integrator.step();
     }
+    std::cout << "testHooks() done." << std::endl;
 }
 
 void testIndexArrayStructuredBindings() {
@@ -148,11 +149,13 @@ void testIndexArrayStructuredBindings() {
 
     auto [d, e, f] = treesap::IndexArray<3>{4, 5, 6};
     amrex::Print() << d << ", " << e << ", " << f << std::endl;
+    std::cout << "testIndexArrayStructuredBindings() done." << std::endl;
 }
 
 int main(int argc, char** argv) {
     amrex::Initialize(argc, argv);
     {
+        testMultiLevelIntegratorInit();
         testIndexArrayStructuredBindings();
         testHooks();
         testSingleLevelEuler();

@@ -1,8 +1,10 @@
 set(SOURCES_TEST
     main.cpp
+    testMultiLevelIntegratorInit.cpp
 )
 
 set(HEADERS_TEST
+    testMultiLevelIntegratorInit.hpp
 )
 
 
