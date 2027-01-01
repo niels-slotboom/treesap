@@ -16,7 +16,7 @@ namespace treesap {
  *
  * Provides the common scheme interface, integration scheme concepts, and
  * concrete time-stepping methods. Schemes operate independently of the AMR
- * hierarchy, relying on a ghost-cell filling callback for intermediate states.
+ * hierarchy and rely on a ghost-cell filling callback for intermediate states.
  */
 namespace scheme {
 
