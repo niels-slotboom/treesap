@@ -10,6 +10,14 @@
 
 namespace treesap {
 
+/**
+ * @namespace treesap::scheme
+ * @brief Time integration schemes for advancing PDE states on individual AMR levels.
+ *
+ * Provides the common scheme interface, integration scheme concepts, and
+ * concrete time-stepping methods. Schemes operate independently of the AMR
+ * hierarchy, relying on a ghost-cell filling callback for intermediate states.
+ */
 namespace scheme {
 
 /**
