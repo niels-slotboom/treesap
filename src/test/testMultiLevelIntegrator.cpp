@@ -2,11 +2,12 @@
 #include "amr/error-estimators/LohnerEstimator.hpp"
 #include "integrators/MultiLevelIntegrator.hpp"
 #include "integrators/schemes/Euler.hpp"
+#include "integrators/schemes/RK.hpp"
 #include "pde-model/PDEModel.hpp"
 #include "pde-model/initial-conditions/FunctionInit.hpp"
 #include "pde-model/rhs-decorators/NoOpRHS.hpp"
 
-void testMultiLevelIntegratorInit() {
+void testMultiLevelIntegrator() {
     // set up PDE model
     amrex::Box dom_index{{0, 0, 0}, {63, 63, 63}};
     amrex::RealBox dom_coords{{-1.0, -1.0, -1.0}, {1.0, 1.0, 1.0}};
@@ -46,9 +47,10 @@ void testMultiLevelIntegratorInit() {
     AMRModelType amr_model(amr_info, 2);
 
     // set up MultiLevelIntegrator
-    treesap::MultiLevelIntegrator<treesap::scheme::Euler<PDEModelType>, PDEModelType, AMRModelType> integrator(
-        pde_model, amr_model);
+    treesap::MultiLevelIntegrator<treesap::scheme::RK4<PDEModelType>, PDEModelType, AMRModelType> integrator(pde_model,
+                                                                                                             amr_model);
 
     integrator.initialise(0);
+    integrator.step();
     std::cout << "testMultiLevelIntegratorInit() done." << std::endl;
 }

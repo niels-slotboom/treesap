@@ -1,13 +1,13 @@
 set(SOURCES_TEST
     main.cpp
     testHooks.cpp
-    testMultiLevelIntegratorInit.cpp
+    testMultiLevelIntegrator.cpp
     testSingleLevel.cpp
 )
 
 set(HEADERS_TEST
-    testMultiLevelIntegratorInit.hpp
-    testMultiLevelIntegratorInit.hpp
+    testMultiLevelIntegrator.hpp
+    testMultiLevelIntegrator.hpp
     testSingleLevel.hpp
 )
 
