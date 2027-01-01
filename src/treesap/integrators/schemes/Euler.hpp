@@ -72,7 +72,7 @@ class Euler : public SchemeBase<0, PDEModelType> {
      */
     void computeNextState(const amrex::MultiFab& current, amrex::MultiFab& next,
                           amrex::Array<amrex::MultiFab, 0> scratch, amrex::Real time, amrex::Real dt,
-                          const amrex::Geometry& geom) override {
+                          const amrex::Geometry& geom) final override {
 
         RHSType rhs = pde_model.get_rhs();
 
